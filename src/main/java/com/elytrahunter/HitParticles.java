@@ -18,7 +18,7 @@ final class HitParticles {
             double vx = (Math.random() - 0.5) * 0.45;
             double vy = Math.random() * 0.32;
             double vz = (Math.random() - 0.5) * 0.45;
-            mc.world.addParticle(ParticleTypes.CRIT, x, y, z, vx, vy, vz);
+            mc.world.addParticle(ParticleTypes.CRIT, false, false, x, y, z, vx, vy, vz);
         }
     }
 }
