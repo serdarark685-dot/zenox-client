@@ -3,9 +3,10 @@
   "id": "elytrahunter",
   "version": "${version}",
   "name": "Zenox Client",
-  "description": "Zenox Client: Elytra Hunter, Anchor Aura, Crystal Aura, Auto Totem. ClickGUI on Right Shift.",
+  "description": "Zenox Client: combat, movement and visual modules for anarchy servers. ClickGUI on Right Shift.",
   "authors": ["you"],
   "environment": "client",
+  "mixins": ["zenox.mixins.json"],
   "entrypoints": {
     "client": ["com.elytrahunter.ElytraHunterClient"]
   },

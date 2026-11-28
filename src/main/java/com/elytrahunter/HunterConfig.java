@@ -85,17 +85,58 @@ public final class HunterConfig {
     /** Hit crystal: sword-hit the target first (knocks it up), then crystals. */
     public static boolean hitCrystal = false;
     public static boolean crystalRotate = true;
+    /** Crystal Aura places obsidian when there is no good base block. */
+    public static boolean crystalObsidian = true;
 
     /** Auto Inventory Totem. */
     public static boolean totemEnabled = false;
     /** Ticks to wait after a pop before swapping (0 = same tick it is noticed). */
     public static int totemDelay = 0;
-    public static boolean totemOpenInventory = true;
     public static boolean totemOnlyOnPop = true;
 
+    // ---- Zenox: movement / combat / render modules ----
+    public static boolean invTotemEnabled = false;
+    public static int invTotemDelay = 0;
+    public static boolean invTotemOnlyOnPop = true;
+    public static boolean flightEnabled = false;
+    public static int flightSpeed = 5;
+    public static boolean flightAntiKick = true;
+    public static boolean noclipEnabled = false;
+    public static int noclipSpeed = 5;
+    public static boolean boatFlyEnabled = false;
+    public static int boatSpeed = 8;
+    public static int boatVSpeed = 5;
+    public static boolean elytraFlyEnabled = false;
+    public static int elytraFlySpeed = 10;
+    public static boolean speedEnabled = false;
+    public static int speedMult = 20;
+    public static boolean autoSprintEnabled = false;
+    public static boolean spiderEnabled = false;
+    public static int spiderSpeed = 5;
+    public static boolean jesusEnabled = false;
+    public static boolean scaffoldEnabled = false;
+    public static boolean scaffoldRotate = false;
+    public static boolean killAuraEnabled = false;
+    public static int killAuraSpeed = 12;
+    public static int killAuraRange = 3;
+    public static boolean killAuraCooldown = true;
+    public static boolean killAuraRotate = true;
+    public static boolean espEnabled = false;
+    public static boolean espBox = true;
+    public static boolean espTracers = true;
+    public static boolean espNames = true;
+    public static int espRange = 120;
+    public static boolean fullbrightEnabled = false;
+
+    /** Theme: accent hue (0..360), saturation (0..100), panel opacity in %, UI scale in %. */
+    public static int themeHue = 215;
+    public static int themeSat = 80;
+    public static int panelAlpha = 72;
+    public static int uiScale = 100;
+
     /** ClickGUI panel positions (-1 = default). */
-    public static final int[] panelX = {-1, -1, -1};
-    public static final int[] panelY = {-1, -1, -1};
+    public static final int[] panelX = {-1, -1, -1, -1, -1, -1};
+    public static final int[] panelY = {-1, -1, -1, -1, -1, -1};
 
     private HunterConfig() {}
 
@@ -158,13 +199,49 @@ public final class HunterConfig {
         crystalMaxSelfDamage = num(p, "crystalMaxSelfDamage", 5, 0, 20);
         hitCrystal = bool(p, "hitCrystal", false);
         crystalRotate = bool(p, "crystalRotate", true);
+        crystalObsidian = bool(p, "crystalObsidian", true);
+        themeHue = num(p, "themeHue", 215, 0, 360);
+        themeSat = num(p, "themeSat", 80, 0, 100);
+        panelAlpha = num(p, "panelAlpha", 72, 30, 100);
+        uiScale = num(p, "uiScale", 100, 60, 160);
         totemEnabled = bool(p, "totemEnabled", false);
         totemDelay = num(p, "totemDelay", 0, 0, 10);
-        totemOpenInventory = bool(p, "totemOpenInventory", true);
         totemOnlyOnPop = bool(p, "totemOnlyOnPop", true);
+        invTotemEnabled = bool(p, "invTotemEnabled", false);
+        invTotemDelay = num(p, "invTotemDelay", 0, 0, 10);
+        invTotemOnlyOnPop = bool(p, "invTotemOnlyOnPop", true);
+        flightEnabled = bool(p, "flightEnabled", false);
+        flightSpeed = num(p, "flightSpeed", 5, 1, 20);
+        flightAntiKick = bool(p, "flightAntiKick", true);
+        noclipEnabled = bool(p, "noclipEnabled", false);
+        noclipSpeed = num(p, "noclipSpeed", 5, 1, 20);
+        boatFlyEnabled = bool(p, "boatFlyEnabled", false);
+        boatSpeed = num(p, "boatSpeed", 8, 1, 30);
+        boatVSpeed = num(p, "boatVSpeed", 5, 1, 20);
+        elytraFlyEnabled = bool(p, "elytraFlyEnabled", false);
+        elytraFlySpeed = num(p, "elytraFlySpeed", 10, 1, 40);
+        speedEnabled = bool(p, "speedEnabled", false);
+        speedMult = num(p, "speedMult", 20, 10, 60);
+        autoSprintEnabled = bool(p, "autoSprintEnabled", false);
+        spiderEnabled = bool(p, "spiderEnabled", false);
+        spiderSpeed = num(p, "spiderSpeed", 5, 1, 10);
+        jesusEnabled = bool(p, "jesusEnabled", false);
+        scaffoldEnabled = bool(p, "scaffoldEnabled", false);
+        scaffoldRotate = bool(p, "scaffoldRotate", false);
+        killAuraEnabled = bool(p, "killAuraEnabled", false);
+        killAuraSpeed = num(p, "killAuraSpeed", 12, 1, 20);
+        killAuraRange = num(p, "killAuraRange", 3, 2, 6);
+        killAuraCooldown = bool(p, "killAuraCooldown", true);
+        killAuraRotate = bool(p, "killAuraRotate", true);
+        espEnabled = bool(p, "espEnabled", false);
+        espBox = bool(p, "espBox", true);
+        espTracers = bool(p, "espTracers", true);
+        espNames = bool(p, "espNames", true);
+        espRange = num(p, "espRange", 120, 20, 200);
+        fullbrightEnabled = bool(p, "fullbrightEnabled", false);
         for (int i = 0; i < panelX.length; i++) {
-            panelX[i] = num(p, "panelX" + i, -1, -1, 5000);
-            panelY[i] = num(p, "panelY" + i, -1, -1, 5000);
+            panelX[i] = num(p, "guiX" + i, -1, -1, 5000);
+            panelY[i] = num(p, "guiY" + i, -1, -1, 5000);
         }
         try {
             predictMultiplier = Double.parseDouble(p.getProperty("predictMultiplier", "1.9").trim());
@@ -219,13 +296,49 @@ public final class HunterConfig {
         p.setProperty("crystalMaxSelfDamage", Integer.toString(crystalMaxSelfDamage));
         p.setProperty("hitCrystal", Boolean.toString(hitCrystal));
         p.setProperty("crystalRotate", Boolean.toString(crystalRotate));
+        p.setProperty("crystalObsidian", Boolean.toString(crystalObsidian));
+        p.setProperty("themeHue", Integer.toString(themeHue));
+        p.setProperty("themeSat", Integer.toString(themeSat));
+        p.setProperty("panelAlpha", Integer.toString(panelAlpha));
+        p.setProperty("uiScale", Integer.toString(uiScale));
         p.setProperty("totemEnabled", Boolean.toString(totemEnabled));
         p.setProperty("totemDelay", Integer.toString(totemDelay));
-        p.setProperty("totemOpenInventory", Boolean.toString(totemOpenInventory));
         p.setProperty("totemOnlyOnPop", Boolean.toString(totemOnlyOnPop));
+        p.setProperty("invTotemEnabled", Boolean.toString(invTotemEnabled));
+        p.setProperty("invTotemDelay", Integer.toString(invTotemDelay));
+        p.setProperty("invTotemOnlyOnPop", Boolean.toString(invTotemOnlyOnPop));
+        p.setProperty("flightEnabled", Boolean.toString(flightEnabled));
+        p.setProperty("flightSpeed", Integer.toString(flightSpeed));
+        p.setProperty("flightAntiKick", Boolean.toString(flightAntiKick));
+        p.setProperty("noclipEnabled", Boolean.toString(noclipEnabled));
+        p.setProperty("noclipSpeed", Integer.toString(noclipSpeed));
+        p.setProperty("boatFlyEnabled", Boolean.toString(boatFlyEnabled));
+        p.setProperty("boatSpeed", Integer.toString(boatSpeed));
+        p.setProperty("boatVSpeed", Integer.toString(boatVSpeed));
+        p.setProperty("elytraFlyEnabled", Boolean.toString(elytraFlyEnabled));
+        p.setProperty("elytraFlySpeed", Integer.toString(elytraFlySpeed));
+        p.setProperty("speedEnabled", Boolean.toString(speedEnabled));
+        p.setProperty("speedMult", Integer.toString(speedMult));
+        p.setProperty("autoSprintEnabled", Boolean.toString(autoSprintEnabled));
+        p.setProperty("spiderEnabled", Boolean.toString(spiderEnabled));
+        p.setProperty("spiderSpeed", Integer.toString(spiderSpeed));
+        p.setProperty("jesusEnabled", Boolean.toString(jesusEnabled));
+        p.setProperty("scaffoldEnabled", Boolean.toString(scaffoldEnabled));
+        p.setProperty("scaffoldRotate", Boolean.toString(scaffoldRotate));
+        p.setProperty("killAuraEnabled", Boolean.toString(killAuraEnabled));
+        p.setProperty("killAuraSpeed", Integer.toString(killAuraSpeed));
+        p.setProperty("killAuraRange", Integer.toString(killAuraRange));
+        p.setProperty("killAuraCooldown", Boolean.toString(killAuraCooldown));
+        p.setProperty("killAuraRotate", Boolean.toString(killAuraRotate));
+        p.setProperty("espEnabled", Boolean.toString(espEnabled));
+        p.setProperty("espBox", Boolean.toString(espBox));
+        p.setProperty("espTracers", Boolean.toString(espTracers));
+        p.setProperty("espNames", Boolean.toString(espNames));
+        p.setProperty("espRange", Integer.toString(espRange));
+        p.setProperty("fullbrightEnabled", Boolean.toString(fullbrightEnabled));
         for (int i = 0; i < panelX.length; i++) {
-            p.setProperty("panelX" + i, Integer.toString(panelX[i]));
-            p.setProperty("panelY" + i, Integer.toString(panelY[i]));
+            p.setProperty("guiX" + i, Integer.toString(panelX[i]));
+            p.setProperty("guiY" + i, Integer.toString(panelY[i]));
         }
         try (Writer w = Files.newBufferedWriter(file())) {
             p.store(w, "Zenox Client");

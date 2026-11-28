@@ -183,7 +183,7 @@ final class CrystalAura {
                 }
             }
         }
-        if (cands.isEmpty()) return false;
+        if (cands.isEmpty()) return placeObsidian(mc, p, eye, target);
         cands.sort(Comparator.comparingDouble((Cand c) -> -c.cheap));
 
         float selfHp = p.getHealth() + p.getAbsorptionAmount();
@@ -206,7 +206,7 @@ final class CrystalAura {
                 bestPos = pos;
             }
         }
-        if (bestPos == null) return false;
+        if (bestPos == null) return placeObsidian(mc, p, eye, target);
 
         Vec3d hit = new Vec3d(bestPos.getX() + 0.5, bestPos.getY() + 1.0, bestPos.getZ() + 0.5);
         PlayerInventory inv = p.getInventory();
@@ -218,5 +218,79 @@ final class CrystalAura {
         p.swingHand(hand);
         if (!offhand) inv.setSelectedSlot(previous);
         return true;
+    }
+
+    // ------------------------------------------------------------------ obsidian
+    /**
+     * No usable obsidian / bedrock base: place obsidian where a crystal on top of it would hurt the target enough
+     * and you little enough. The next place tick then finds the new obsidian and puts the crystal on it.
+     */
+    private static boolean placeObsidian(MinecraftClient mc, ClientPlayerEntity p, Vec3d eye, AbstractClientPlayerEntity target) {
+        if (!HunterConfig.crystalObsidian) return false;
+        int obs = CombatUtil.findHotbar(p.getInventory(), Items.OBSIDIAN);
+        if (obs < 0) return false;
+
+        int r = HunterConfig.crystalRange;
+        double maxSq = (double) r * r;
+        BlockPos base = BlockPos.ofFloored(eye.x, eye.y, eye.z);
+        List<Cand> cands = new ArrayList<>();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    BlockPos pos = base.add(dx, dy, dz);
+                    double cx = pos.getX() + 0.5;
+                    double cy = pos.getY() + 1.0;
+                    double cz = pos.getZ() + 0.5;
+                    double ex = pos.getX() + 0.5 - eye.x;
+                    double ey = pos.getY() + 0.5 - eye.y;
+                    double ez = cz - eye.z;
+                    if (ex * ex + ey * ey + ez * ez > maxSq) continue;
+                    BlockState st = mc.world.getBlockState(pos);
+                    if (!st.isAir() && !st.isReplaceable()) continue;
+                    if (!mc.world.getBlockState(pos.up()).isAir()) continue;
+                    if (!hasSupport(mc, pos)) continue;
+                    Vec3d src = new Vec3d(cx, cy, cz);
+                    double dist = Math.sqrt(CombatUtil.dist2(target, src));
+                    if (dist > 12.0) continue;
+                    float cheap = CombatUtil.cheapDamage(mc, dist, POWER);
+                    if (cheap < HunterConfig.crystalMinDamage) continue;
+                    cands.add(new Cand(pos, cheap));
+                }
+            }
+        }
+        if (cands.isEmpty()) return false;
+        cands.sort(Comparator.comparingDouble((Cand c) -> -c.cheap));
+
+        float selfHp = p.getHealth() + p.getAbsorptionAmount();
+        BlockPos bestPos = null;
+        float bestScore = -1.0E9f;
+        int limit = Math.min(cands.size(), 10);
+        for (int i = 0; i < limit; i++) {
+            BlockPos pos = cands.get(i).pos;
+            // nobody standing in the block or in the crystal's spawn space
+            Box area = new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, pos.getY() + 3.0, pos.getZ() + 1.0);
+            if (!mc.world.getOtherEntities(null, area).isEmpty()) continue;
+            Vec3d src = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+            float self = CombatUtil.explosionDamage(mc, src, p, POWER);
+            if (self >= selfHp - 1.0f || self > HunterConfig.crystalMaxSelfDamage) continue;
+            float tgt = CombatUtil.explosionDamage(mc, src, target, POWER);
+            if (tgt < HunterConfig.crystalMinDamage) continue;
+            float score = tgt - self;
+            if (score > bestScore) {
+                bestScore = score;
+                bestPos = pos;
+            }
+        }
+        if (bestPos == null) return false;
+        return CombatUtil.placeBlock(mc, p, bestPos, obs, HunterConfig.crystalRotate);
+    }
+
+    /** True when at least one neighbour of pos is a solid block we can click against. */
+    private static boolean hasSupport(MinecraftClient mc, BlockPos pos) {
+        for (Direction d : Direction.values()) {
+            BlockState ns = mc.world.getBlockState(pos.offset(d));
+            if (!ns.isAir() && !ns.isReplaceable()) return true;
+        }
+        return false;
     }
 }

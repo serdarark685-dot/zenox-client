@@ -25,27 +25,34 @@ final class HunterHud {
     private HunterHud() {}
 
     /** Slow rainbow (one full cycle = 18 s) or the fixed neon blue. */
-    static void updateColors() {
+    /** Current accent colour (0xRRGGBB): rainbow when RGB is on, otherwise the theme hue. */
+    static int accentRgb() {
         if (HunterConfig.rgb) {
             float h = (System.currentTimeMillis() % 18000L) / 18000f;
-            int c = hsv(h, 0.85f, 1.0f);
-            NEON = 0xFF000000 | c;
-            NEON_SOFT = 0xFF000000 | hsv(h, 0.40f, 1.0f);
-            CORE = 0xFF000000 | hsv(h, 0.08f, 1.0f);
-            GLOW = 0x40000000 | c;
-            GLOW_FAINT = 0x20000000 | c;
-            DIM = 0xFF000000 | hsv(h, 0.45f, 0.72f);
-        } else {
-            NEON = 0xFF00C8FF;
-            NEON_SOFT = 0xFF9BE8FF;
-            CORE = 0xFFE9FBFF;
-            GLOW = 0x4000C8FF;
-            GLOW_FAINT = 0x2000C8FF;
-            DIM = 0xFF5AA9CC;
+            return hsv(h, Math.max(0.35f, HunterConfig.themeSat / 100f), 1.0f);
         }
+        return hsv(HunterConfig.themeHue / 360f, HunterConfig.themeSat / 100f, 1.0f);
     }
 
-    private static int hsv(float h, float s, float v) {
+    static void updateColors() {
+        float h;
+        float sat = HunterConfig.themeSat / 100f;
+        if (HunterConfig.rgb) {
+            h = (System.currentTimeMillis() % 18000L) / 18000f;
+            sat = Math.max(0.35f, sat);
+        } else {
+            h = HunterConfig.themeHue / 360f;
+        }
+        int c = hsv(h, sat, 1.0f);
+        NEON = 0xFF000000 | c;
+        NEON_SOFT = 0xFF000000 | hsv(h, sat * 0.45f, 1.0f);
+        CORE = 0xFF000000 | hsv(h, sat * 0.08f, 1.0f);
+        GLOW = 0x40000000 | c;
+        GLOW_FAINT = 0x20000000 | c;
+        DIM = 0xFF000000 | hsv(h, sat * 0.5f, 0.72f);
+    }
+
+    static int hsv(float h, float s, float v) {
         float hh = (h - (float) Math.floor(h)) * 6.0f;
         int i = (int) hh;
         float f = hh - i;
@@ -71,93 +78,102 @@ final class HunterHud {
         updateColors();
         ElytraHunterClient e = ElytraHunterClient.instance();
         if (e == null) return;
-        if (HunterConfig.showPanel) drawSide(ctx, mc, -1, -1);
+        if (HunterConfig.showPanel) drawSide(ctx, mc);
         if (HunterConfig.showMarker) drawMarker(ctx, mc, e);
+        Esp.draw(ctx, mc);
     }
 
     // ------------------------------------------------------------------ side tab
-    private static final int LINE_H = 12;
-    // geometry of the last drawn side tab (used by the ClickGUI for hit-testing)
+    private static final int ROW = 24;
+    // geometry / rows of the last drawn side tab, in virtual pixels (used by the ClickGUI for hit-testing)
     private static int sideW;
     private static int sideRow0Y;
+    private static java.util.List<Modules.Module> sideRows = new java.util.ArrayList<>();
 
-    /** Index into Modules.LISTED of the side-tab row under the mouse, or -1. */
-    static int sideRowAt(int mx, int my) {
-        if (mx < 0 || mx >= sideW) return -1;
-        int n = Modules.LISTED.size();
-        if (my < sideRow0Y || my >= sideRow0Y + n * LINE_H) return -1;
-        return (my - sideRow0Y) / LINE_H;
+    /** Module of the side-tab row under the mouse (virtual pixels), or null. */
+    static Modules.Module sideModuleAt(int mx, int my) {
+        if (mx < 0 || mx >= sideW) return null;
+        int n = sideRows.size();
+        if (my < sideRow0Y || my >= sideRow0Y + n * ROW) return null;
+        return sideRows.get((my - sideRow0Y) / ROW);
+    }
+
+    /** HUD version: draws the side tab at real screen resolution. */
+    static void drawSide(DrawContext ctx, MinecraftClient mc) {
+        Gfx.begin(ctx, mc);
+        try {
+            drawSideInner(ctx, mc, -1, -1, false);
+        } finally {
+            Gfx.end(ctx);
+        }
     }
 
     /**
-     * Always-visible tab on the left edge: client name, module list (on = bright, off = dim),
-     * current target and the key hints. mx / my >= 0 turns on hover highlight (ClickGUI open).
+     * Always-visible tab on the left edge: client name, the enabled modules, current target and key hints.
+     * While the ClickGUI is open (interactive) every module is listed so it can be clicked on / off.
+     * Expects Gfx.begin() to be active; mx / my are virtual pixels.
      */
-    static void drawSide(DrawContext ctx, MinecraftClient mc, int mx, int my) {
+    static void drawSideInner(DrawContext ctx, MinecraftClient mc, int mx, int my, boolean interactive) {
         TextRenderer tr = mc.textRenderer;
         ElytraHunterClient e = ElytraHunterClient.instance();
-        java.util.List<Modules.Module> mods = Modules.LISTED;
+        int accent = NEON;
+        int alpha = HunterConfig.panelAlpha * 255 / 100;
 
-        Text title = Fx.b("ZENOX CLIENT");
+        java.util.List<Modules.Module> mods = new java.util.ArrayList<>();
+        for (Modules.Module m : Modules.LISTED) {
+            if (interactive || m.on.getAsBoolean()) mods.add(m);
+        }
+        sideRows = mods;
+
+        String title = "ZENOX CLIENT";
         AbstractClientPlayerEntity t = e == null ? null : e.getTarget();
         boolean hunting = HunterConfig.enabled && e != null && e.isActive() && t != null;
-        Text target = Fx.t(hunting
+        String target = hunting
                 ? "Hedef: " + t.getName().getString() + "  " + (int) mc.player.distanceTo(t) + "m"
-                : "Hedef: yok");
-        Text hint = Fx.t("[R-Shift] men\u00fc  [H] a\u00e7/kapa");
+                : "Hedef: yok";
+        String hint = "[R-Shift] men\u00fc   [H] a\u00e7/kapa";
 
-        int textW = Math.max(tr.getWidth(title), Math.max(tr.getWidth(target), tr.getWidth(hint)));
+        int textW = Math.max(Gfx.width(tr, title, true), Math.max(Gfx.width(tr, target, false), Gfx.width(tr, hint, false)));
         for (Modules.Module m : mods) {
-            textW = Math.max(textW, tr.getWidth(Fx.t(m.name)) + 14);
+            textW = Math.max(textW, Gfx.width(tr, m.name, false) + 30);
         }
-        int w = textW + 14;
+        int pad = 18;
+        int w = textW + pad * 2;
         int n = mods.size();
-        int h = 6 + 12 + 5 + n * LINE_H + 5 + LINE_H + LINE_H + 4;
+        int headH = 38;
+        int h = headH + n * ROW + (n > 0 ? 8 : 0) + ROW + ROW + 8;
+        int vh = Gfx.virtualHeight(mc);
         int x = 0;
-        int y = mc.getWindow().getScaledHeight() / 3;
+        int y = Math.max(16, Math.min(vh / 3, vh - h - 16));
 
-        // glow, body, border (flush with the left screen edge, like a tab)
-        ctx.fill(x, y - 2, x + w + 2, y + h + 2, GLOW_FAINT);
-        ctx.fill(x, y - 1, x + w + 1, y + h + 1, GLOW);
-        ctx.fill(x, y, x + w, y + h, BG);
-        ctx.fill(x, y, x + w, y + 1, NEON);
-        ctx.fill(x, y + h - 1, x + w, y + h, NEON);
-        ctx.fill(x + w - 1, y, x + w, y + h, NEON);
+        Gfx.rrect(ctx, x - 14, y - 1, w + 15, h + 2, 12, 0x14FFFFFF);
+        Gfx.rrect(ctx, x - 14, y, w + 14, h, 11, Gfx.withAlpha(0x10141E, alpha));
+        ctx.fill(x + w - 2, y + 14, x + w, y + h - 14, accent);
 
-        int tx = x + 7;
-        int ty = y + 6;
-        ctx.drawText(tr, title, tx, ty, NEON, true);
-        ty += 12;
-        ctx.fill(x, ty, x + w - 1, ty + 1, GLOW);
-        ty += 5;
+        Gfx.text(ctx, tr, title, true, x + pad, Gfx.textY(y, headH), accent);
+        int ty = y + headH;
+        ctx.fill(x + pad, ty - 4, x + w - pad, ty - 3, 0x22FFFFFF);
 
         sideW = w;
         sideRow0Y = ty;
         for (int i = 0; i < n; i++) {
             Modules.Module m = mods.get(i);
             boolean on = m.on.getAsBoolean();
-            int ry = ty + i * LINE_H;
-            if (mx >= 0 && mx < w && my >= ry && my < ry + LINE_H) {
-                ctx.fill(x + 2, ry, x + w - 3, ry + LINE_H, 0x26FFFFFF);
+            int ry = ty + i * ROW;
+            if (interactive && mx >= 0 && mx < w && my >= ry && my < ry + ROW) {
+                Gfx.rrect(ctx, x + 6, ry + 1, w - 14, ROW - 2, 6, 0x18FFFFFF);
             }
-            // state square: filled = on, hollow = off
-            int sx = x + w - 11;
-            int sy = ry + 3;
-            if (on) {
-                ctx.fill(sx, sy, sx + 5, sy + 5, NEON);
-            } else {
-                ctx.fill(sx, sy, sx + 5, sy + 1, DIM);
-                ctx.fill(sx, sy + 4, sx + 5, sy + 5, DIM);
-                ctx.fill(sx, sy, sx + 1, sy + 5, DIM);
-                ctx.fill(sx + 4, sy, sx + 5, sy + 5, DIM);
-            }
-            ctx.drawText(tr, Fx.t(m.name), tx, ry + 2, on ? NEON_SOFT : DIM, true);
+            int dot = 8;
+            int dx = x + w - pad - dot;
+            int dy = ry + (ROW - dot) / 2;
+            Gfx.rrect(ctx, dx, dy, dot, dot, 4, on ? accent : 0x44FFFFFF);
+            Gfx.text(ctx, tr, m.name, false, x + pad, Gfx.textY(ry, ROW), on ? 0xFFFFFFFF : 0xFF8A93A8);
         }
-        ty += n * LINE_H + 5;
-        ctx.fill(x, ty - 3, x + w - 1, ty - 2, GLOW);
-        ctx.drawText(tr, target, tx, ty, hunting ? NEON_SOFT : DIM, true);
-        ty += LINE_H;
-        ctx.drawText(tr, hint, tx, ty, DIM, true);
+        ty += n * ROW + (n > 0 ? 8 : 0);
+        if (n > 0) ctx.fill(x + pad, ty - 5, x + w - pad, ty - 4, 0x22FFFFFF);
+        Gfx.text(ctx, tr, target, false, x + pad, Gfx.textY(ty, ROW), hunting ? Gfx.lighten(accent, 40) : 0xFF8A93A8);
+        ty += ROW;
+        Gfx.text(ctx, tr, hint, false, x + pad, Gfx.textY(ty, ROW), 0xFF6F7890);
     }
 
     // ------------------------------------------------------------------ target marker

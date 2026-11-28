@@ -24,7 +24,7 @@ import java.util.Set;
 /**
  * Zenox Client (formerly Elytra Hunter) 1.2.2
  *
- * Modules: Elytra Hunter, Anchor Aura, Crystal Aura, Auto Totem. ClickGUI = Right Shift.
+ * Modules: Elytra Hunter, Anchor/Crystal Aura, Totems, Kill Aura, movement (Flight, NoClip, Boat/Elytra Fly, ...), ESP. ClickGUI = Right Shift.
  *
  * Hunting logic = 1.0.0 logic (ported from the compiled classes, same constants).
  * 1.1.0: config (firework interval), settings screen, always-on HUD tab, target marker.
@@ -112,6 +112,8 @@ public class ElytraHunterClient implements ClientModInitializer {
         boolean busy = false;
         if (mc.player != null && mc.world != null && mc.interactionManager != null) {
             AutoTotem.tick(mc);
+            Movement.tick(mc);
+            KillAura.tick(mc);
             busy |= CrystalAura.tick(mc);
             busy |= AnchorAura.tick(mc);
         }

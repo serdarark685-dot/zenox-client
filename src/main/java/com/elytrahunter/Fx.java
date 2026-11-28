@@ -12,7 +12,21 @@ final class Fx {
     private static final Style FONT_BOLD = Style.EMPTY
             .withFont(new StyleSpriteSource.Font(Identifier.of("elytrahunter", "ui_bold")));
 
+    /** Larger fonts used by the resolution-independent ClickGUI / side tab (see Gfx). */
+    private static final Style FONT_HD = Style.EMPTY
+            .withFont(new StyleSpriteSource.Font(Identifier.of("elytrahunter", "ui_hd")));
+    private static final Style FONT_HD_BOLD = Style.EMPTY
+            .withFont(new StyleSpriteSource.Font(Identifier.of("elytrahunter", "ui_hd_bold")));
+
     private Fx() {}
+
+    static Text h(String s) {
+        return Text.literal(s).setStyle(FONT_HD);
+    }
+
+    static Text hb(String s) {
+        return Text.literal(s).setStyle(FONT_HD_BOLD);
+    }
 
     static Text t(String s) {
         return Text.literal(s).setStyle(FONT);

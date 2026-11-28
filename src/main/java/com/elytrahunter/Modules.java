@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 /** Module list shown in the ClickGUI (Right Shift) and in the side tab. */
 final class Modules {
 
-    static final String[] CATEGORIES = {"ELYTRA", "COMBAT", "G\u00d6RSEL"};
+    static final String[] CATEGORIES = {"ELYTRA", "COMBAT", "HAREKET", "G\u00d6RSEL"};
 
     static abstract class Setting {
         final String name;
@@ -87,7 +87,7 @@ final class Modules {
     }
 
     static final List<Module> ALL = new ArrayList<>();
-    /** Modules that appear in the side tab (and can be clicked there while the menu is open). */
+    /** Modules that appear in the side tab (enabled ones on the HUD, all of them while the menu is open). */
     static final List<Module> LISTED = new ArrayList<>();
 
     private static final String[] PREDICT_NAMES = {"KAPALI", "HUNTER", "\u00c7ARPAN"};
@@ -165,6 +165,8 @@ final class Modules {
                 () -> HunterConfig.crystalMinDamage, v -> HunterConfig.crystalMinDamage = v, v -> String.format(Locale.ROOT, "%.1f kalp", v / 2.0)));
         crystal.add(new Slider("Maks kendi hasar\u0131", 0, 20,
                 () -> HunterConfig.crystalMaxSelfDamage, v -> HunterConfig.crystalMaxSelfDamage = v, v -> String.format(Locale.ROOT, "%.1f kalp", v / 2.0)));
+        crystal.add(new Switch("Obsidyen koy",
+                () -> HunterConfig.crystalObsidian, () -> HunterConfig.crystalObsidian = !HunterConfig.crystalObsidian));
         crystal.add(new Switch("Hit crystal",
                 () -> HunterConfig.hitCrystal, () -> HunterConfig.hitCrystal = !HunterConfig.hitCrystal));
         crystal.add(new Switch("D\u00f6nd\u00fcr",
@@ -174,30 +176,102 @@ final class Modules {
                 () -> HunterConfig.totemEnabled, () -> HunterConfig.totemEnabled = !HunterConfig.totemEnabled);
         totem.add(new Slider("Gecikme", 0, 10,
                 () -> HunterConfig.totemDelay, v -> HunterConfig.totemDelay = v, v -> v == 0 ? "an\u0131nda" : v + " tick"));
-        totem.add(new Switch("Envanter a\u00e7",
-                () -> HunterConfig.totemOpenInventory, () -> HunterConfig.totemOpenInventory = !HunterConfig.totemOpenInventory));
         totem.add(new Switch("Sadece patlay\u0131nca",
                 () -> HunterConfig.totemOnlyOnPop, () -> HunterConfig.totemOnlyOnPop = !HunterConfig.totemOnlyOnPop));
 
+
+        Module invTotem = new Module("Auto Inventory Totem", 1,
+                () -> HunterConfig.invTotemEnabled, () -> HunterConfig.invTotemEnabled = !HunterConfig.invTotemEnabled);
+        invTotem.add(new Slider("Gecikme", 0, 10,
+                () -> HunterConfig.invTotemDelay, v -> HunterConfig.invTotemDelay = v, v -> v == 0 ? "an\u0131nda" : v + " tick"));
+        invTotem.add(new Switch("Sadece patlay\u0131nca",
+                () -> HunterConfig.invTotemOnlyOnPop, () -> HunterConfig.invTotemOnlyOnPop = !HunterConfig.invTotemOnlyOnPop));
+
+        Module kill = new Module("Kill Aura", 1,
+                () -> HunterConfig.killAuraEnabled, () -> HunterConfig.killAuraEnabled = !HunterConfig.killAuraEnabled);
+        kill.add(new Slider("H\u0131z", 1, 20,
+                () -> HunterConfig.killAuraSpeed, v -> HunterConfig.killAuraSpeed = v, Modules::perSec));
+        kill.add(new Slider("Menzil", 2, 6,
+                () -> HunterConfig.killAuraRange, v -> HunterConfig.killAuraRange = v, v -> v + " blok"));
+        kill.add(new Switch("Cooldown bekle",
+                () -> HunterConfig.killAuraCooldown, () -> HunterConfig.killAuraCooldown = !HunterConfig.killAuraCooldown));
+        kill.add(new Switch("D\u00f6nd\u00fcr",
+                () -> HunterConfig.killAuraRotate, () -> HunterConfig.killAuraRotate = !HunterConfig.killAuraRotate));
+
+        // ---------------------------------------------------------------- HAREKET
+        Module flight = new Module("Flight", 2,
+                () -> HunterConfig.flightEnabled, () -> HunterConfig.flightEnabled = !HunterConfig.flightEnabled);
+        flight.add(new Slider("H\u0131z", 1, 20,
+                () -> HunterConfig.flightSpeed, v -> HunterConfig.flightSpeed = v, v -> String.format(Locale.ROOT, "%.1fx", v * 0.4)));
+        flight.add(new Switch("Anti-kick",
+                () -> HunterConfig.flightAntiKick, () -> HunterConfig.flightAntiKick = !HunterConfig.flightAntiKick));
+
+        Module noclip = new Module("NoClip", 2,
+                () -> HunterConfig.noclipEnabled, () -> HunterConfig.noclipEnabled = !HunterConfig.noclipEnabled);
+        noclip.add(new Slider("H\u0131z", 1, 20,
+                () -> HunterConfig.noclipSpeed, v -> HunterConfig.noclipSpeed = v, v -> String.format(Locale.ROOT, "%.1fx", v * 0.4)));
+
+        Module boat = new Module("Boat Fly", 2,
+                () -> HunterConfig.boatFlyEnabled, () -> HunterConfig.boatFlyEnabled = !HunterConfig.boatFlyEnabled);
+        boat.add(new Slider("H\u0131z", 1, 30,
+                () -> HunterConfig.boatSpeed, v -> HunterConfig.boatSpeed = v, v -> String.format(Locale.ROOT, "%.1f b/t", v * 0.1)));
+        boat.add(new Slider("Dikey h\u0131z", 1, 20,
+                () -> HunterConfig.boatVSpeed, v -> HunterConfig.boatVSpeed = v, v -> String.format(Locale.ROOT, "%.2f b/t", v * 0.05)));
+
+        Module efly = new Module("Elytra Fly", 2,
+                () -> HunterConfig.elytraFlyEnabled, () -> HunterConfig.elytraFlyEnabled = !HunterConfig.elytraFlyEnabled);
+        efly.add(new Slider("H\u0131z", 1, 40,
+                () -> HunterConfig.elytraFlySpeed, v -> HunterConfig.elytraFlySpeed = v, v -> String.format(Locale.ROOT, "%.1f b/t", v * 0.1)));
+
+        Module speed = new Module("Speed", 2,
+                () -> HunterConfig.speedEnabled, () -> HunterConfig.speedEnabled = !HunterConfig.speedEnabled);
+        speed.add(new Slider("\u00c7arpan", 10, 60,
+                () -> HunterConfig.speedMult, v -> HunterConfig.speedMult = v, v -> String.format(Locale.ROOT, "%.1fx", v / 10.0)));
+
+        Module sprint = new Module("Auto Sprint", 2,
+                () -> HunterConfig.autoSprintEnabled, () -> HunterConfig.autoSprintEnabled = !HunterConfig.autoSprintEnabled);
+
+        Module spider = new Module("Spider", 2,
+                () -> HunterConfig.spiderEnabled, () -> HunterConfig.spiderEnabled = !HunterConfig.spiderEnabled);
+        spider.add(new Slider("H\u0131z", 1, 10,
+                () -> HunterConfig.spiderSpeed, v -> HunterConfig.spiderSpeed = v, v -> String.valueOf(v)));
+
+        Module jesus = new Module("Jesus", 2,
+                () -> HunterConfig.jesusEnabled, () -> HunterConfig.jesusEnabled = !HunterConfig.jesusEnabled);
+
+        Module scaffold = new Module("Scaffold", 2,
+                () -> HunterConfig.scaffoldEnabled, () -> HunterConfig.scaffoldEnabled = !HunterConfig.scaffoldEnabled);
+        scaffold.add(new Switch("D\u00f6nd\u00fcr",
+                () -> HunterConfig.scaffoldRotate, () -> HunterConfig.scaffoldRotate = !HunterConfig.scaffoldRotate));
+
+        // ---------------------------------------------------------------- G\u00d6RSEL (extra)
+        Module esp = new Module("Player ESP", 3,
+                () -> HunterConfig.espEnabled, () -> HunterConfig.espEnabled = !HunterConfig.espEnabled);
+        esp.add(new Switch("Kutu",
+                () -> HunterConfig.espBox, () -> HunterConfig.espBox = !HunterConfig.espBox));
+        esp.add(new Switch("\u00c7izgi",
+                () -> HunterConfig.espTracers, () -> HunterConfig.espTracers = !HunterConfig.espTracers));
+        esp.add(new Switch("\u0130sim",
+                () -> HunterConfig.espNames, () -> HunterConfig.espNames = !HunterConfig.espNames));
+        esp.add(new Slider("Menzil", 20, 200,
+                () -> HunterConfig.espRange, v -> HunterConfig.espRange = v, v -> v + " blok"));
+
+        Module fullbright = new Module("Fullbright", 3,
+                () -> HunterConfig.fullbrightEnabled, () -> HunterConfig.fullbrightEnabled = !HunterConfig.fullbrightEnabled);
+
         // ---------------------------------------------------------------- G\u00d6RSEL
-        Module marker = new Module("Hedef i\u015fareti", 2,
+        Module marker = new Module("Hedef i\u015fareti", 3,
                 () -> HunterConfig.showMarker, () -> HunterConfig.showMarker = !HunterConfig.showMarker);
-        Module side = new Module("Yan sekme", 2,
+        Module side = new Module("Yan sekme", 3,
                 () -> HunterConfig.showPanel, () -> HunterConfig.showPanel = !HunterConfig.showPanel);
-        Module rgb = new Module("RGB", 2,
+        Module rgb = new Module("RGB", 3,
                 () -> HunterConfig.rgb, () -> HunterConfig.rgb = !HunterConfig.rgb);
 
-        ALL.add(hunter);
-        ALL.add(anchor);
-        ALL.add(crystal);
-        ALL.add(totem);
-        ALL.add(marker);
-        ALL.add(side);
-        ALL.add(rgb);
-
-        LISTED.add(hunter);
-        LISTED.add(anchor);
-        LISTED.add(crystal);
-        LISTED.add(totem);
+        for (Module m : new Module[]{hunter, anchor, crystal, totem, invTotem, kill,
+                flight, noclip, boat, efly, speed, sprint, spider, jesus, scaffold,
+                esp, fullbright, marker, side, rgb}) {
+            ALL.add(m);
+            if (m.category < 3) LISTED.add(m);
+        }
     }
 }
