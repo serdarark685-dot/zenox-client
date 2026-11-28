@@ -266,10 +266,14 @@ final class Modules {
                 () -> HunterConfig.showPanel, () -> HunterConfig.showPanel = !HunterConfig.showPanel);
         Module rgb = new Module("RGB", 3,
                 () -> HunterConfig.rgb, () -> HunterConfig.rgb = !HunterConfig.rgb);
+        Module particles = new Module("Vuru\u015f Par\u00e7ac\u0131klar\u0131", 3,
+                () -> HunterConfig.hitParticlesEnabled, () -> HunterConfig.hitParticlesEnabled = !HunterConfig.hitParticlesEnabled);
+        particles.add(new Slider("Par\u00e7ac\u0131k say\u0131s\u0131", 2, 24,
+                () -> HunterConfig.hitParticleCount, v -> HunterConfig.hitParticleCount = v, v -> Integer.toString(v)));
 
         for (Module m : new Module[]{hunter, anchor, crystal, totem, invTotem, kill,
                 flight, noclip, boat, efly, speed, sprint, spider, jesus, scaffold,
-                esp, fullbright, marker, side, rgb}) {
+                esp, fullbright, marker, side, rgb, particles}) {
             ALL.add(m);
             if (m.category < 3) LISTED.add(m);
         }

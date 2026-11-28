@@ -38,5 +38,6 @@ final class KillAura {
         }
         mc.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
+        HitParticles.spawn(mc, target);
     }
 }

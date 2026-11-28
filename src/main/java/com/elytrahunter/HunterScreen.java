@@ -324,6 +324,8 @@ public class HunterScreen extends Screen {
 
         Gfx.rrect(ctx, x - 1, y - 1, w + 2, h + 2, RAD + 1, 0x1EFFFFFF);
         Gfx.rrect(ctx, x, y, w, h, RAD, Gfx.withAlpha(0x10141E, alpha));
+        Gfx.rrect(ctx, x + 12, y + 5, w - 24, 2, 1, Gfx.withAlpha(accent, 210));
+        Gfx.rrect(ctx, x + 1, y + HEAD_H - 1, w - 2, 1, 0, 0x18FFFFFF);
         Gfx.text(ctx, tr, Modules.CATEGORIES[cat], true, x + 16, Gfx.textY(y, HEAD_H), 0xFFFFFFFF);
         drawChevron(ctx, x + w - 24, y + HEAD_H / 2, !collapsed[cat], TEXT_DIM);
         if (collapsed[cat]) return;
@@ -376,13 +378,17 @@ public class HunterScreen extends Screen {
         int rh = MOD_H - 4;
         int fg = TEXT;
         if (on) {
-            int fill = hover ? Gfx.lighten(accent, 14) : Gfx.withAlpha(accent, 0xF0);
+            int fill = hover ? Gfx.withAlpha(Gfx.lighten(accent, 12), 0xA8) : 0x302B3442;
             Gfx.rrect(ctx, rx, y, rw, rh, 8, fill);
-            fg = onAccentText(accent);
+            Gfx.rrect(ctx, rx, y + 5, 3, rh - 10, 2, accent);
+            fg = 0xFFFFFFFF;
         } else if (hover) {
             Gfx.rrect(ctx, rx, y, rw, rh, 8, 0x16FFFFFF);
         }
         Gfx.text(ctx, tr, m.name, false, rx + 14, Gfx.textY(y, rh), fg);
+        int statusX = rx + rw - (m.settings.isEmpty() ? 15 : 30);
+        Gfx.rrect(ctx, statusX, y + rh / 2 - 3, 6, 6, 3,
+                on ? accent : 0x556B7282);
         if (!m.settings.isEmpty()) {
             drawChevron(ctx, rx + rw - 16, y + rh / 2, m.open, on ? fg : TEXT_DIM);
         }

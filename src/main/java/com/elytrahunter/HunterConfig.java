@@ -127,6 +127,9 @@ public final class HunterConfig {
     public static boolean espNames = true;
     public static int espRange = 120;
     public static boolean fullbrightEnabled = false;
+    /** Decorative client-side burst shown around the target when Kill Aura swings. */
+    public static boolean hitParticlesEnabled = true;
+    public static int hitParticleCount = 8;
 
     /** Theme: accent hue (0..360), saturation (0..100), panel opacity in %, UI scale in %. */
     public static int themeHue = 215;
@@ -239,6 +242,8 @@ public final class HunterConfig {
         espNames = bool(p, "espNames", true);
         espRange = num(p, "espRange", 120, 20, 200);
         fullbrightEnabled = bool(p, "fullbrightEnabled", false);
+        hitParticlesEnabled = bool(p, "hitParticlesEnabled", true);
+        hitParticleCount = num(p, "hitParticleCount", 8, 2, 24);
         for (int i = 0; i < panelX.length; i++) {
             panelX[i] = num(p, "guiX" + i, -1, -1, 5000);
             panelY[i] = num(p, "guiY" + i, -1, -1, 5000);
@@ -336,6 +341,8 @@ public final class HunterConfig {
         p.setProperty("espNames", Boolean.toString(espNames));
         p.setProperty("espRange", Integer.toString(espRange));
         p.setProperty("fullbrightEnabled", Boolean.toString(fullbrightEnabled));
+        p.setProperty("hitParticlesEnabled", Boolean.toString(hitParticlesEnabled));
+        p.setProperty("hitParticleCount", Integer.toString(hitParticleCount));
         for (int i = 0; i < panelX.length; i++) {
             p.setProperty("guiX" + i, Integer.toString(panelX[i]));
             p.setProperty("guiY" + i, Integer.toString(panelY[i]));
