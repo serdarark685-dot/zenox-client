@@ -132,7 +132,7 @@ final class BaseFinder {
         }
         if (HunterConfig.spawnerEspEnabled) {
             for (Marker m : spawners) {
-                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
+                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.util.math.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
                 drawPoint(ctx, mc, m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
@@ -140,7 +140,7 @@ final class BaseFinder {
         }
         if (HunterConfig.portalEspEnabled) {
             for (Marker m : portals) {
-                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
+                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.util.math.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
                 drawPoint(ctx, mc, m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
