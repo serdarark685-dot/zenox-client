@@ -5,10 +5,10 @@ import com.elytrahunter.Modules.Module;
 import com.elytrahunter.Modules.Setting;
 import com.elytrahunter.Modules.Slider;
 import com.elytrahunter.Modules.Switch;
-import net.minecraft.class_2561;
-import net.minecraft.class_310;
-import net.minecraft.class_332;
-import net.minecraft.class_437;
+import net.minecraft.text.Text;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ import java.util.Locale;
  *  - Left category sidebar + 2-column module grid with search bar, keybind pills, settings drawer & toggle switches
  *  - Customizable client menu keybind + per-module keybinds
  */
-public class HunterScreen extends class_437 {
+public class HunterScreen extends Screen {
 
     private static final int WIN_W = 880;
     private static final int WIN_H = 520;
@@ -81,12 +81,12 @@ public class HunterScreen extends class_437 {
             () -> pendingUi, v -> pendingUi = v, v -> v + "%");
 
     public HunterScreen() {
-        super(class_2561.method_43470("Zenox Client"));
+        super(Text.literal("Zenox Client"));
     }
 
     @Override
-    protected void method_25426() {
-        class_310 mc = class_310.method_1551();
+    protected void init() {
+        MinecraftClient mc = MinecraftClient.getInstance();
         pendingUi = HunterConfig.uiScale;
         vw = Gfx.virtualWidth(mc);
         vh = Gfx.virtualHeight(mc);
@@ -100,14 +100,14 @@ public class HunterScreen extends class_437 {
     }
 
     @Override
-    public void method_25394(class_332 ctx, int mx, int my, float delta) {
-        super.method_25394(ctx, mx, my, delta);
-        class_310 mc = class_310.method_1551();
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        super.render(ctx, mx, my, delta);
+        MinecraftClient mc = MinecraftClient.getInstance();
         HunterHud.updateColors();
         vw = Gfx.virtualWidth(mc);
         vh = Gfx.virtualHeight(mc);
 
-        long win = mc.method_22683().method_4490();
+        long win = mc.getWindow().getHandle();
         double[] cx = new double[1];
         double[] cy = new double[1];
         GLFW.glfwGetCursorPos(win, cx, cy);
@@ -115,8 +115,8 @@ public class HunterScreen extends class_437 {
         int[] wh = new int[1];
         GLFW.glfwGetWindowSize(win, ww, wh);
         double k = Gfx.k(mc);
-        float vmx = (float) (cx[0] * mc.method_22683().method_4480() / Math.max(1, ww[0]) / k);
-        float vmy = (float) (cy[0] * mc.method_22683().method_4507() / Math.max(1, wh[0]) / k);
+        float vmx = (float) (cx[0] * mc.getWindow().getFramebufferWidth() / Math.max(1, ww[0]) / k);
+        float vmy = (float) (cy[0] * mc.getWindow().getFramebufferHeight() / Math.max(1, wh[0]) / k);
 
         boolean left = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean right = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
@@ -126,6 +126,7 @@ public class HunterScreen extends class_437 {
         lastR = right;
 
         pollKeyListening(win);
+        pollSearchKeys(win);
 
         if (bindingModule == null && bindingSpecial == 0 && !searchFocused && HunterConfig.menuKey >= 0) {
             boolean menuDown = GLFW.glfwGetKey(win, HunterConfig.menuKey) == GLFW.GLFW_PRESS;
@@ -139,7 +140,7 @@ public class HunterScreen extends class_437 {
             } else {
                 if (activeSlider == scaleSlider) {
                     HunterConfig.uiScale = pendingUi;
-                    method_25426();
+                    init();
                 }
                 activeSlider = null;
             }
@@ -163,8 +164,8 @@ public class HunterScreen extends class_437 {
             return;
         }
 
-        float fbW = mc.method_22683().method_4480();
-        float fbH = mc.method_22683().method_4507();
+        float fbW = mc.getWindow().getFramebufferWidth();
+        float fbH = mc.getWindow().getFramebufferHeight();
         float ratio = (float) k;
         Nvg.beginFrame(fbW / ratio, fbH / ratio, ratio);
         try {
@@ -174,11 +175,11 @@ public class HunterScreen extends class_437 {
         }
     }
 
-    private void drawFallbackText(class_332 ctx, class_310 mc) {
+    private void drawFallbackText(DrawContext ctx, MinecraftClient mc) {
         Gfx.begin(ctx, mc);
         try {
             Gfx.rrect(ctx, winX, winY, WIN_W, WIN_H, 14, 0xE6120E18);
-            Gfx.text(ctx, mc.field_1772, "NanoVG yuklenemedi - LWJGL NanoVG eksik", true, winX + 30, winY + 30, 0xFFFF5588);
+            Gfx.text(ctx, mc.textRenderer, "NanoVG yuklenemedi - LWJGL NanoVG eksik", true, winX + 30, winY + 30, 0xFFFF5588);
         } finally {
             Gfx.end(ctx);
         }
@@ -723,38 +724,39 @@ public class HunterScreen extends class_437 {
         }
     }
 
-    @Override
-    public boolean method_25400(char chr, int modifiers) {
-        if (searchFocused && tab == 0 && settingsModule == null && bindingModule == null && bindingSpecial == 0) {
-            if (chr >= 32 && chr != 127 && search.length() < 24) {
-                search += chr;
-                scrollY = 0;
-                return true;
+    private final boolean[] searchKeyWas = new boolean[350];
+
+    private void pollSearchKeys(long win) {
+        if (!searchFocused || tab != 0 || settingsModule != null || bindingModule != null || bindingSpecial != 0) {
+            for (int k = 32; k < 349; k++) {
+                searchKeyWas[k] = GLFW.glfwGetKey(win, k) == GLFW.GLFW_PRESS;
             }
+            return;
         }
-        return super.method_25400(chr, modifiers);
+        for (int k = 32; k < 349; k++) {
+            boolean down = GLFW.glfwGetKey(win, k) == GLFW.GLFW_PRESS;
+            if (down && !searchKeyWas[k]) {
+                if (k == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+                    search = search.substring(0, search.length() - 1);
+                    scrollY = 0;
+                } else if (k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_ENTER) {
+                    searchFocused = false;
+                } else if (k == GLFW.GLFW_KEY_SPACE && search.length() < 24) {
+                    search += ' ';
+                    scrollY = 0;
+                } else if (k >= GLFW.GLFW_KEY_A && k <= GLFW.GLFW_KEY_Z && search.length() < 24) {
+                    search += (char) ('a' + (k - GLFW.GLFW_KEY_A));
+                    scrollY = 0;
+                } else if (k >= GLFW.GLFW_KEY_0 && k <= GLFW.GLFW_KEY_9 && search.length() < 24) {
+                    search += (char) ('0' + (k - GLFW.GLFW_KEY_0));
+                    scrollY = 0;
+                }
+            }
+            searchKeyWas[k] = down;
+        }
     }
 
-    @Override
-    public boolean method_25404(int keyCode, int scanCode, int modifiers) {
-        if (bindingModule != null || bindingSpecial != 0) {
-            return true;
-        }
-        if (searchFocused && tab == 0 && settingsModule == null) {
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
-                search = search.substring(0, search.length() - 1);
-                scrollY = 0;
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
-                searchFocused = false;
-                return true;
-            }
-        }
-        return super.method_25404(keyCode, scanCode, modifiers);
-    }
-
-    public boolean method_25401(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (tab == 0 && settingsModule == null) {
             scrollY = Math.max(0, Math.min(maxScrollY, scrollY - (int) Math.round(verticalAmount * 36.0)));
             return true;
@@ -763,21 +765,21 @@ public class HunterScreen extends class_437 {
     }
 
     @Override
-    public void method_25393() {
+    public void tick() {
         if (closeRequested) {
             closeRequested = false;
-            this.method_25419();
+            this.close();
         }
     }
 
     @Override
-    public void method_25432() {
+    public void removed() {
         HunterConfig.uiScale = pendingUi;
         HunterConfig.save();
     }
 
     @Override
-    public boolean method_25421() {
+    public boolean shouldPause() {
         return false;
     }
 

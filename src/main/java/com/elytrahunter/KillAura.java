@@ -1,10 +1,10 @@
 package com.elytrahunter;
 
-import net.minecraft.class_1268;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_742;
-import net.minecraft.class_746;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
 
 /** Kill Aura: attacks the closest player inside reach. Cooldown mode waits for a full swing, otherwise CPS. */
 final class KillAura {
@@ -13,32 +13,32 @@ final class KillAura {
 
     private KillAura() {}
 
-    static void tick(class_310 mc) {
-        class_746 p = mc.field_1724;
-        if (!HunterConfig.killAuraEnabled || p == null || mc.field_1687 == null
-                || mc.field_1761 == null || mc.field_1755 != null) {
+    static void tick(MinecraftClient mc) {
+        ClientPlayerEntity p = mc.player;
+        if (!HunterConfig.killAuraEnabled || p == null || mc.world == null
+                || mc.interactionManager == null || mc.currentScreen != null) {
             acc = 0.0;
             return;
         }
         acc = Math.min(acc + HunterConfig.killAuraSpeed / 20.0, 1.0);
 
-        class_742 target = CombatUtil.nearestTarget(mc, p, HunterConfig.killAuraRange + 3.0);
+        AbstractClientPlayerEntity target = CombatUtil.nearestTarget(mc, p, HunterConfig.killAuraRange + 3.0);
         if (target == null) return;
-        class_243 eye = CombatUtil.eye(p);
-        if (CombatUtil.reachDistance(eye, target.method_5829()) > HunterConfig.killAuraRange) return;
+        Vec3d eye = CombatUtil.eye(p);
+        if (CombatUtil.reachDistance(eye, target.getBoundingBox()) > HunterConfig.killAuraRange) return;
 
         if (HunterConfig.killAuraCooldown) {
-            if (p.method_7261(0.0f) < 0.9f) return;
+            if (p.getAttackCooldownProgress(0.0f) < 0.9f) return;
         } else {
             if (acc < 1.0) return;
             acc -= 1.0;
         }
         AnarchyCombat.applyCriticals(p);
         if (HunterConfig.killAuraRotate) {
-            CombatUtil.lookAt(p, new class_243(target.method_23317(), target.method_23318() + target.method_17682() * 0.5, target.method_23321()));
+            CombatUtil.lookAt(p, new Vec3d(target.getX(), target.getY() + target.getHeight() * 0.5, target.getZ()));
         }
-        mc.field_1761.method_2918(p, target);
-        p.method_6104(class_1268.field_5808);
+        mc.interactionManager.attackEntity(p, target);
+        p.swingHand(Hand.MAIN_HAND);
         HitParticles.spawn(mc, target);
     }
 }

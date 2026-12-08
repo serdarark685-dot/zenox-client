@@ -1,11 +1,11 @@
 package com.elytrahunter;
 
-import net.minecraft.class_1661;
-import net.minecraft.class_1713;
-import net.minecraft.class_1802;
-import net.minecraft.class_310;
-import net.minecraft.class_490;
-import net.minecraft.class_746;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.item.Items;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
 
 /**
  * Two totem modules that watch the offhand and refill it right after a totem pops:
@@ -22,7 +22,7 @@ final class AutoTotem {
 
     private AutoTotem() {}
 
-    static void tick(class_310 mc) {
+    static void tick(MinecraftClient mc) {
         QUICK.tick(mc, HunterConfig.totemEnabled, HunterConfig.totemDelay, HunterConfig.totemOnlyOnPop);
         INVENTORY.tick(mc, HunterConfig.invTotemEnabled, HunterConfig.invTotemDelay, HunterConfig.invTotemOnlyOnPop);
     }
@@ -44,19 +44,19 @@ final class AutoTotem {
             wait = 0;
         }
 
-        void tick(class_310 mc, boolean enabled, int delay, boolean onlyOnPop) {
-            class_746 p = mc.field_1724;
-            if (!enabled || p == null || mc.field_1687 == null || mc.field_1761 == null) {
+        void tick(MinecraftClient mc, boolean enabled, int delay, boolean onlyOnPop) {
+            ClientPlayerEntity p = mc.player;
+            if (!enabled || p == null || mc.world == null || mc.interactionManager == null) {
                 reset();
                 return;
             }
 
-            boolean has = p.method_6079().method_31574(class_1802.field_8288);
+            boolean has = p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
             boolean popped = hadTotem && !has;
             hadTotem = has;
 
             if (phase == 0) {
-                boolean trigger = popped || (!onlyOnPop && p.method_6079().method_7960());
+                boolean trigger = popped || (!onlyOnPop && p.getOffHandStack().isEmpty());
                 if (!trigger) return;
                 phase = 1;
                 wait = delay;
@@ -67,8 +67,8 @@ final class AutoTotem {
             }
 
             if (phase == 1) {
-                if (openScreen && mc.field_1755 == null && p.field_7512 == p.field_7498) {
-                    mc.method_1507(new class_490(p));
+                if (openScreen && mc.currentScreen == null && p.currentScreenHandler == p.playerScreenHandler) {
+                    mc.setScreen(new InventoryScreen(p));
                     if (delay > 0) {
                         phase = 2;
                         wait = delay;
@@ -81,32 +81,32 @@ final class AutoTotem {
             }
         }
 
-        private void finish(class_310 mc, class_746 p) {
+        private void finish(MinecraftClient mc, ClientPlayerEntity p) {
             phase = 0;
             wait = 0;
-            boolean screenIsOurs = openScreen && mc.field_1755 instanceof class_490;
+            boolean screenIsOurs = openScreen && mc.currentScreen instanceof InventoryScreen;
             // another container (chest, ...) is open: leave it alone
-            if (p.field_7512 == p.field_7498) {
+            if (p.currentScreenHandler == p.playerScreenHandler) {
                 int slot = findTotemSlot(p);
                 if (slot >= 0) {
                     // button 40 = swap with the offhand
-                    mc.field_1761.method_2906(p.field_7498.field_7763, slot, 40, class_1713.field_7791, p);
+                    mc.interactionManager.clickSlot(p.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, p);
                 }
             }
             if (screenIsOurs) {
-                p.method_7346();
+                p.closeHandledScreen();
             }
         }
     }
 
     /** Container slot id of a totem: main inventory first, then the hotbar. -1 if none. */
-    private static int findTotemSlot(class_746 p) {
-        class_1661 inv = p.method_31548();
+    private static int findTotemSlot(ClientPlayerEntity p) {
+        PlayerInventory inv = p.getInventory();
         for (int i = 9; i < 36; i++) {
-            if (inv.method_5438(i).method_31574(class_1802.field_8288)) return i;
+            if (inv.getStack(i).isOf(Items.TOTEM_OF_UNDYING)) return i;
         }
         for (int i = 0; i < 9; i++) {
-            if (inv.method_5438(i).method_31574(class_1802.field_8288)) return 36 + i;
+            if (inv.getStack(i).isOf(Items.TOTEM_OF_UNDYING)) return 36 + i;
         }
         return -1;
     }

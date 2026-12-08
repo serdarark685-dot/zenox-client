@@ -1,22 +1,22 @@
 package com.elytrahunter;
 
-import net.minecraft.class_1268;
-import net.minecraft.class_1297;
-import net.minecraft.class_1304;
-import net.minecraft.class_1661;
-import net.minecraft.class_1713;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2246;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_239;
-import net.minecraft.class_243;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_3966;
-import net.minecraft.class_742;
-import net.minecraft.class_746;
+import net.minecraft.util.Hand;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.block.Blocks;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
 
 import java.util.Locale;
 
@@ -26,9 +26,9 @@ import java.util.Locale;
  */
 final class AnarchyCombat {
 
-    private static final class_2350[] HORIZONTAL = {
-            class_2350.field_11043, class_2350.field_11035,
-            class_2350.field_11034, class_2350.field_11039
+    private static final Direction[] HORIZONTAL = {
+            Direction.NORTH, Direction.SOUTH,
+            Direction.EAST, Direction.WEST
     };
 
     private static int armorCooldown;
@@ -36,10 +36,10 @@ final class AnarchyCombat {
 
     private AnarchyCombat() {}
 
-    static void tick(class_310 mc) {
-        class_746 p = mc.field_1724;
-        if (p == null || mc.field_1687 == null || mc.field_1761 == null) return;
-        if (mc.field_1755 != null) return;
+    static void tick(MinecraftClient mc) {
+        ClientPlayerEntity p = mc.player;
+        if (p == null || mc.world == null || mc.interactionManager == null) return;
+        if (mc.currentScreen != null) return;
 
         surround(mc, p);
         autoMine(mc, p);
@@ -50,26 +50,26 @@ final class AnarchyCombat {
     }
 
     /** Called by KillAura / TriggerBot right before attacking. */
-    static void applyCriticals(class_746 p) {
+    static void applyCriticals(ClientPlayerEntity p) {
         if (!HunterConfig.criticalsEnabled || p == null) return;
-        if (p.method_24828() && !p.method_5799() && !p.method_5771() && !p.method_6128()) {
-            class_243 v = p.method_18798();
-            p.method_18800(v.field_1352, 0.10, v.field_1350);
+        if (p.isOnGround() && !p.isTouchingWater() && !p.isInLava() && !p.isGliding()) {
+            Vec3d v = p.getVelocity();
+            p.setVelocity(v.x, 0.10, v.z);
         }
     }
 
     // ------------------------------------------------------------------ 1. Surround
-    private static void surround(class_310 mc, class_746 p) {
+    private static void surround(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.surroundEnabled) return;
-        if (HunterConfig.surroundOnlyGround && !p.method_24828()) return;
-        int obs = CombatUtil.findHotbar(p.method_31548(), class_1802.field_8281);
+        if (HunterConfig.surroundOnlyGround && !p.isOnGround()) return;
+        int obs = CombatUtil.findHotbar(p.getInventory(), Items.OBSIDIAN);
         if (obs < 0) return;
 
-        class_2338 feet = class_2338.method_49637(p.method_23317(), p.method_23318(), p.method_23321());
-        for (class_2350 d : HORIZONTAL) {
-            class_2338 pos = feet.method_10093(d);
-            class_2680 st = mc.field_1687.method_8320(pos);
-            if (st.method_26215() || st.method_45474()) {
+        BlockPos feet = BlockPos.ofFloored(p.getX(), p.getY(), p.getZ());
+        for (Direction d : HORIZONTAL) {
+            BlockPos pos = feet.offset(d);
+            BlockState st = mc.world.getBlockState(pos);
+            if (st.isAir() || st.isReplaceable()) {
                 if (CombatUtil.placeBlock(mc, p, pos, obs, HunterConfig.surroundRotate)) {
                     return;
                 }
@@ -78,26 +78,26 @@ final class AnarchyCombat {
     }
 
     // ------------------------------------------------------------------ 2. Auto Mine
-    private static void autoMine(class_310 mc, class_746 p) {
+    private static void autoMine(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.autoMineEnabled) return;
-        class_742 target = CombatUtil.nearestTarget(mc, p, HunterConfig.autoMineRange + 2.0);
+        AbstractClientPlayerEntity target = CombatUtil.nearestTarget(mc, p, HunterConfig.autoMineRange + 2.0);
         if (target == null) return;
 
-        int pickSlot = findBestPickaxe(p.method_31548());
+        int pickSlot = findBestPickaxe(p.getInventory());
         if (pickSlot < 0) return;
 
-        class_2338 tFeet = class_2338.method_49637(target.method_23317(), target.method_23318(), target.method_23321());
-        class_243 eye = CombatUtil.eye(p);
-        class_2338 bestBlock = null;
+        BlockPos tFeet = BlockPos.ofFloored(target.getX(), target.getY(), target.getZ());
+        Vec3d eye = CombatUtil.eye(p);
+        BlockPos bestBlock = null;
         double bestDist = HunterConfig.autoMineRange * HunterConfig.autoMineRange;
 
-        for (class_2350 d : HORIZONTAL) {
-            class_2338 cand = tFeet.method_10093(d);
-            class_2680 st = mc.field_1687.method_8320(cand);
-            if (!st.method_27852(class_2246.field_10540) && !st.method_27852(class_2246.field_23152)) continue;
-            double dx = cand.method_10263() + 0.5 - eye.field_1352;
-            double dy = cand.method_10264() + 0.5 - eye.field_1351;
-            double dz = cand.method_10260() + 0.5 - eye.field_1350;
+        for (Direction d : HORIZONTAL) {
+            BlockPos cand = tFeet.offset(d);
+            BlockState st = mc.world.getBlockState(cand);
+            if (!st.isOf(Blocks.OBSIDIAN) && !st.isOf(Blocks.RESPAWN_ANCHOR)) continue;
+            double dx = cand.getX() + 0.5 - eye.x;
+            double dy = cand.getY() + 0.5 - eye.y;
+            double dz = cand.getZ() + 0.5 - eye.z;
             double d2 = dx * dx + dy * dy + dz * dz;
             if (d2 <= bestDist) {
                 bestDist = d2;
@@ -106,19 +106,19 @@ final class AnarchyCombat {
         }
         if (bestBlock == null) return;
 
-        p.method_31548().method_61496(pickSlot);
+        p.getInventory().setSelectedSlot(pickSlot);
         if (HunterConfig.autoMineRotate) {
-            CombatUtil.lookAt(p, new class_243(bestBlock.method_10263() + 0.5, bestBlock.method_10264() + 0.5, bestBlock.method_10260() + 0.5));
+            CombatUtil.lookAt(p, new Vec3d(bestBlock.getX() + 0.5, bestBlock.getY() + 0.5, bestBlock.getZ() + 0.5));
         }
-        mc.field_1761.method_2902(bestBlock, class_2350.field_11036);
-        p.method_6104(class_1268.field_5808);
+        mc.interactionManager.updateBlockBreakingProgress(bestBlock, Direction.UP);
+        p.swingHand(Hand.MAIN_HAND);
     }
 
-    private static int findBestPickaxe(class_1661 inv) {
+    private static int findBestPickaxe(PlayerInventory inv) {
         int best = -1;
         int bestScore = 0;
         for (int i = 0; i < 9; i++) {
-            String key = inv.method_5438(i).method_7909().method_7876().toLowerCase(Locale.ROOT);
+            String key = inv.getStack(i).getItem().getTranslationKey().toLowerCase(Locale.ROOT);
             if (!key.contains("pickaxe")) continue;
             int score = materialScore(key);
             if (score > bestScore) {
@@ -139,31 +139,31 @@ final class AnarchyCombat {
     }
 
     // ------------------------------------------------------------------ 3. Auto Armor
-    private static void autoArmor(class_310 mc, class_746 p) {
-        if (!HunterConfig.autoArmorEnabled || p.field_7512 != p.field_7498) return;
+    private static void autoArmor(MinecraftClient mc, ClientPlayerEntity p) {
+        if (!HunterConfig.autoArmorEnabled || p.currentScreenHandler != p.playerScreenHandler) return;
         if (armorCooldown > 0) {
             armorCooldown--;
             return;
         }
 
-        class_1304[] slots = {
-                class_1304.field_6169, // HEAD
-                class_1304.field_6174, // CHEST
-                class_1304.field_6172, // LEGS
-                class_1304.field_6166  // FEET
+        EquipmentSlot[] slots = {
+                EquipmentSlot.HEAD, // HEAD
+                EquipmentSlot.CHEST, // CHEST
+                EquipmentSlot.LEGS, // LEGS
+                EquipmentSlot.FEET  // FEET
         };
         String[] types = {"helmet", "chestplate", "leggings", "boots"};
 
-        class_1661 inv = p.method_31548();
+        PlayerInventory inv = p.getInventory();
         for (int a = 0; a < 4; a++) {
-            class_1799 equipped = p.method_6118(slots[a]);
-            int curScore = equipped.method_7960() ? 0 : materialScore(equipped.method_7909().method_7876().toLowerCase(Locale.ROOT));
-            if (a == 1 && equipped.method_31574(class_1802.field_8833)) continue; // keep elytra if worn
+            ItemStack equipped = p.getEquippedStack(slots[a]);
+            int curScore = equipped.isEmpty() ? 0 : materialScore(equipped.getItem().getTranslationKey().toLowerCase(Locale.ROOT));
+            if (a == 1 && equipped.isOf(Items.ELYTRA)) continue; // keep elytra if worn
 
             int bestSlot = -1;
             int bestScore = curScore;
             for (int i = 9; i < 36; i++) {
-                String k = inv.method_5438(i).method_7909().method_7876().toLowerCase(Locale.ROOT);
+                String k = inv.getStack(i).getItem().getTranslationKey().toLowerCase(Locale.ROOT);
                 if (!k.contains(types[a])) continue;
                 int s = materialScore(k);
                 if (s > bestScore) {
@@ -172,7 +172,7 @@ final class AnarchyCombat {
                 }
             }
             for (int i = 0; i < 9; i++) {
-                String k = inv.method_5438(i).method_7909().method_7876().toLowerCase(Locale.ROOT);
+                String k = inv.getStack(i).getItem().getTranslationKey().toLowerCase(Locale.ROOT);
                 if (!k.contains(types[a])) continue;
                 int s = materialScore(k);
                 if (s > bestScore) {
@@ -181,7 +181,7 @@ final class AnarchyCombat {
                 }
             }
             if (bestSlot >= 0) {
-                mc.field_1761.method_2906(p.field_7498.field_7763, bestSlot, 0, class_1713.field_7794, p);
+                mc.interactionManager.clickSlot(p.playerScreenHandler.syncId, bestSlot, 0, SlotActionType.QUICK_MOVE, p);
                 armorCooldown = HunterConfig.autoArmorDelay;
                 return;
             }
@@ -189,68 +189,68 @@ final class AnarchyCombat {
     }
 
     // ------------------------------------------------------------------ 4. TriggerBot
-    private static void triggerBot(class_310 mc, class_746 p) {
+    private static void triggerBot(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.triggerBotEnabled) return;
-        if (mc.field_1765 == null || mc.field_1765.method_17783() != class_239.class_240.field_1331) return;
-        class_1297 target = ((class_3966) mc.field_1765).method_17782();
-        if (target == null || target == p || !target.method_5805()) return;
-        if (p.method_5739(target) > HunterConfig.triggerBotRange) return;
-        if (HunterConfig.triggerBotCooldown && p.method_7261(0.0f) < 0.9f) return;
+        if (mc.crosshairTarget == null || mc.crosshairTarget.getType() != HitResult.Type.ENTITY) return;
+        Entity target = ((EntityHitResult) mc.crosshairTarget).getEntity();
+        if (target == null || target == p || !target.isAlive()) return;
+        if (p.distanceTo(target) > HunterConfig.triggerBotRange) return;
+        if (HunterConfig.triggerBotCooldown && p.getAttackCooldownProgress(0.0f) < 0.9f) return;
 
         applyCriticals(p);
-        mc.field_1761.method_2918(p, target);
-        p.method_6104(class_1268.field_5808);
+        mc.interactionManager.attackEntity(p, target);
+        p.swingHand(Hand.MAIN_HAND);
     }
 
     // ------------------------------------------------------------------ 5. Auto Gapple
-    private static void autoGapple(class_310 mc, class_746 p) {
-        if (!HunterConfig.autoGappleEnabled || p.field_7512 != p.field_7498) return;
-        float hp = p.method_6032() + p.method_6067();
+    private static void autoGapple(MinecraftClient mc, ClientPlayerEntity p) {
+        if (!HunterConfig.autoGappleEnabled || p.currentScreenHandler != p.playerScreenHandler) return;
+        float hp = p.getHealth() + p.getAbsorptionAmount();
         if (hp > HunterConfig.autoGappleHealth) return;
         if (HunterConfig.totemEnabled && hp <= 6.0f) return; // prioritize totem when critically low
 
-        class_1799 off = p.method_6079();
-        if (off.method_31574(class_1802.field_8463) || off.method_31574(class_1802.field_8367)) return;
+        ItemStack off = p.getOffHandStack();
+        if (off.isOf(Items.GOLDEN_APPLE) || off.isOf(Items.ENCHANTED_GOLDEN_APPLE)) return;
 
-        int slot = findGappleSlot(p.method_31548());
+        int slot = findGappleSlot(p.getInventory());
         if (slot >= 0) {
-            mc.field_1761.method_2906(p.field_7498.field_7763, slot, 40, class_1713.field_7791, p);
+            mc.interactionManager.clickSlot(p.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, p);
         }
     }
 
-    private static int findGappleSlot(class_1661 inv) {
+    private static int findGappleSlot(PlayerInventory inv) {
         for (int i = 9; i < 36; i++) {
-            class_1799 s = inv.method_5438(i);
-            if (s.method_31574(class_1802.field_8367) || s.method_31574(class_1802.field_8463)) return i;
+            ItemStack s = inv.getStack(i);
+            if (s.isOf(Items.ENCHANTED_GOLDEN_APPLE) || s.isOf(Items.GOLDEN_APPLE)) return i;
         }
         for (int i = 0; i < 9; i++) {
-            class_1799 s = inv.method_5438(i);
-            if (s.method_31574(class_1802.field_8367) || s.method_31574(class_1802.field_8463)) return 36 + i;
+            ItemStack s = inv.getStack(i);
+            if (s.isOf(Items.ENCHANTED_GOLDEN_APPLE) || s.isOf(Items.GOLDEN_APPLE)) return 36 + i;
         }
         return -1;
     }
 
     // ------------------------------------------------------------------ 6. Auto XP
-    private static void autoXp(class_310 mc, class_746 p) {
+    private static void autoXp(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.autoXpEnabled) {
             xpAcc = 0.0;
             return;
         }
-        int xpSlot = CombatUtil.findHotbar(p.method_31548(), class_1802.field_8287);
+        int xpSlot = CombatUtil.findHotbar(p.getInventory(), Items.EXPERIENCE_BOTTLE);
         if (xpSlot < 0) return;
 
         xpAcc = Math.min(xpAcc + HunterConfig.autoXpSpeed / 20.0, 1.0);
         if (xpAcc < 1.0) return;
         xpAcc -= 1.0;
 
-        class_1661 inv = p.method_31548();
-        int prev = inv.method_67532();
-        float oldPitch = p.method_36455();
-        inv.method_61496(xpSlot);
-        p.method_36457(90.0f);
-        mc.field_1761.method_2919(p, class_1268.field_5808);
-        p.method_6104(class_1268.field_5808);
-        p.method_36457(oldPitch);
-        inv.method_61496(prev);
+        PlayerInventory inv = p.getInventory();
+        int prev = inv.getSelectedSlot();
+        float oldPitch = p.getPitch();
+        inv.setSelectedSlot(xpSlot);
+        p.setPitch(90.0f);
+        mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+        p.swingHand(Hand.MAIN_HAND);
+        p.setPitch(oldPitch);
+        inv.setSelectedSlot(prev);
     }
 }

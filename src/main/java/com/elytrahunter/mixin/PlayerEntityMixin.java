@@ -1,9 +1,9 @@
 package com.elytrahunter.mixin;
 
 import com.elytrahunter.HunterConfig;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +20,7 @@ public abstract class PlayerEntityMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;tick()V"),
             require = 0)
     private void zenox$noClip(CallbackInfo ci) {
-        if (HunterConfig.noclipEnabled && (Object) this == MinecraftClient.getInstance().player) {
+        if ((HunterConfig.noclipEnabled || HunterConfig.freecamEnabled) && (Object) this == MinecraftClient.getInstance().player) {
             ((Entity) (Object) this).noClip = true;
         }
     }

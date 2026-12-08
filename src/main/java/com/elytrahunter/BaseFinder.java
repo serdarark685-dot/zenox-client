@@ -7,13 +7,13 @@ import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import net.minecraft.class_2338;
-import net.minecraft.class_2561;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_332;
-import net.minecraft.class_742;
-import net.minecraft.class_746;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.text.Text;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
 
 /**
  * Base Finding modules:
@@ -38,11 +38,11 @@ final class BaseFinder {
     }
 
     private static final class Marker {
-        final class_2338 pos;
+        final BlockPos pos;
         final int color;
         final String label;
 
-        Marker(class_2338 pos, int color, String label) {
+        Marker(BlockPos pos, int color, String label) {
             this.pos = pos;
             this.color = color;
             this.label = label;
@@ -52,7 +52,7 @@ final class BaseFinder {
     private static final List<StashCluster> stashes = new ArrayList<>();
     private static final List<Marker> spawners = new ArrayList<>();
     private static final List<Marker> portals = new ArrayList<>();
-    private static final List<class_2338> newChunkMarkers = new ArrayList<>();
+    private static final List<BlockPos> newChunkMarkers = new ArrayList<>();
     private static final List<Marker> susChunks = new ArrayList<>();
     private static final List<Marker> scannedTargets = new ArrayList<>();
 
@@ -64,22 +64,22 @@ final class BaseFinder {
 
     private BaseFinder() {}
 
-    static void tick(class_310 mc) {
-        class_746 me = mc.field_1724;
-        if (me == null || mc.field_1687 == null) {
+    static void tick(MinecraftClient mc) {
+        ClientPlayerEntity me = mc.player;
+        if (me == null || mc.world == null) {
             alertedPlayers.clear();
             return;
         }
         if (HunterConfig.baseRadarEnabled) {
             Set<String> present = new HashSet<>();
-            for (class_742 o : mc.field_1687.method_18456()) {
-                if (o == me || !o.method_5805() || o.method_7325()) continue;
-                double d = me.method_5739(o);
+            for (AbstractClientPlayerEntity o : mc.world.getPlayers()) {
+                if (o == me || !o.isAlive() || o.isSpectator()) continue;
+                double d = me.distanceTo(o);
                 if (d <= HunterConfig.baseRadarRange) {
-                    String name = o.method_5477().getString();
+                    String name = o.getName().getString();
                     present.add(name);
                     if (alertedPlayers.add(name)) {
-                        me.method_7353(class_2561.method_43470("\u00a7c[Base Radar] \u00a7f" + name + " menzile girdi (" + (int) d + "m)!"), false);
+                        me.sendMessage(Text.literal("\u00a7c[Base Radar] \u00a7f" + name + " menzile girdi (" + (int) d + "m)!"), false);
                     }
                 }
             }
@@ -89,9 +89,9 @@ final class BaseFinder {
         }
     }
 
-    static void draw(class_332 ctx, class_310 mc) {
-        class_746 me = mc.field_1724;
-        if (me == null || mc.field_1687 == null) return;
+    static void draw(DrawContext ctx, MinecraftClient mc) {
+        ClientPlayerEntity me = mc.player;
+        if (me == null || mc.world == null) return;
 
         boolean anyWorld = HunterConfig.stashFinderEnabled || HunterConfig.newChunksEnabled
                 || HunterConfig.spawnerEspEnabled || HunterConfig.portalEspEnabled
@@ -103,14 +103,14 @@ final class BaseFinder {
             scanWorld(mc, me);
         }
 
-        int sw = mc.method_22683().method_4486();
-        int sh = mc.method_22683().method_4502();
-        double fov = mc.field_1690.method_41808().method_41753();
+        int sw = mc.getWindow().getScaledWidth();
+        int sh = mc.getWindow().getScaledHeight();
+        double fov = mc.options.getFov().getValue();
         double f = 1.0 / Math.tan(Math.toRadians(fov) / 2.0);
         double aspect = (double) sw / (double) sh;
 
-        double yr = Math.toRadians(me.method_36454());
-        double pr = Math.toRadians(me.method_36455());
+        double yr = Math.toRadians(me.getYaw());
+        double pr = Math.toRadians(me.getPitch());
         double fx = -Math.sin(yr) * Math.cos(pr);
         double fy = -Math.sin(pr);
         double fz = Math.cos(yr) * Math.cos(pr);
@@ -119,9 +119,9 @@ final class BaseFinder {
         double ux = -rz * fy;
         double uy = rz * fx - rx * fz;
         double uz = rx * fy;
-        double ex = me.method_23317();
-        double ey = me.method_23320();
-        double ez = me.method_23321();
+        double ex = me.getX();
+        double ey = me.getEyeY();
+        double ez = me.getZ();
 
         if (HunterConfig.stashFinderEnabled) {
             for (StashCluster sc : stashes) {
@@ -132,59 +132,59 @@ final class BaseFinder {
         }
         if (HunterConfig.spawnerEspEnabled) {
             for (Marker m : spawners) {
-                int dist = (int) Math.sqrt(me.method_5707(new net.minecraft.class_243(m.pos.method_10263() + 0.5, m.pos.method_10264() + 0.5, m.pos.method_10260() + 0.5)));
-                drawPoint(ctx, mc, m.pos.method_10263() + 0.5, m.pos.method_10264() + 0.5, m.pos.method_10260() + 0.5,
+                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
+                drawPoint(ctx, mc, m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
             }
         }
         if (HunterConfig.portalEspEnabled) {
             for (Marker m : portals) {
-                int dist = (int) Math.sqrt(me.method_5707(new net.minecraft.class_243(m.pos.method_10263() + 0.5, m.pos.method_10264() + 0.5, m.pos.method_10260() + 0.5)));
-                drawPoint(ctx, mc, m.pos.method_10263() + 0.5, m.pos.method_10264() + 0.5, m.pos.method_10260() + 0.5,
+                int dist = (int) Math.sqrt(me.squaredDistanceTo(new net.minecraft.Vec3d(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5)));
+                drawPoint(ctx, mc, m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
             }
         }
         if (HunterConfig.newChunksEnabled) {
-            for (class_2338 cpos : newChunkMarkers) {
-                drawPoint(ctx, mc, cpos.method_10263() + 8.0, me.method_23318(), cpos.method_10260() + 8.0,
+            for (BlockPos cpos : newChunkMarkers) {
+                drawPoint(ctx, mc, cpos.getX() + 8.0, me.getY(), cpos.getZ() + 8.0,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         0xCC33DDFF, "NEW CHUNK");
             }
         }
         if (HunterConfig.susChunkEnabled) {
             for (Marker m : susChunks) {
-                int dist = (int) Math.sqrt((m.pos.method_10263() - ex) * (m.pos.method_10263() - ex) + (m.pos.method_10260() - ez) * (m.pos.method_10260() - ez));
-                drawPoint(ctx, mc, m.pos.method_10263() + 8.0, m.pos.method_10264(), m.pos.method_10260() + 8.0,
+                int dist = (int) Math.sqrt((m.pos.getX() - ex) * (m.pos.getX() - ex) + (m.pos.getZ() - ez) * (m.pos.getZ() - ez));
+                drawPoint(ctx, mc, m.pos.getX() + 8.0, m.pos.getY(), m.pos.getZ() + 8.0,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
             }
         }
         if (HunterConfig.chunkScannerEnabled) {
             for (Marker m : scannedTargets) {
-                int dist = (int) Math.sqrt((m.pos.method_10263() - ex) * (m.pos.method_10263() - ex) + (m.pos.method_10260() - ez) * (m.pos.method_10260() - ez));
-                drawPoint(ctx, mc, m.pos.method_10263() + 0.5, m.pos.method_10264() + 0.5, m.pos.method_10260() + 0.5,
+                int dist = (int) Math.sqrt((m.pos.getX() - ex) * (m.pos.getX() - ex) + (m.pos.getZ() - ez) * (m.pos.getZ() - ez));
+                drawPoint(ctx, mc, m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5,
                         ex, ey, ez, fx, fy, fz, rx, rz, ux, uy, uz, sw, sh, f, aspect,
                         m.color, m.label + " " + dist + "m");
             }
         }
 
         if (HunterConfig.baseRadarEnabled) {
-            class_742 nearest = CombatUtil.nearestTarget(mc, me, HunterConfig.baseRadarRange);
+            AbstractClientPlayerEntity nearest = CombatUtil.nearestTarget(mc, me, HunterConfig.baseRadarRange);
             if (nearest != null) {
-                int d = (int) me.method_5739(nearest);
-                String warn = "BASE RADAR: " + nearest.method_5477().getString() + " (" + d + "m)";
+                int d = (int) me.distanceTo(nearest);
+                String warn = "BASE RADAR: " + nearest.getName().getString() + " (" + d + "m)";
                 var txt = Fx.b(warn);
-                int tw = mc.field_1772.method_27525(txt);
+                int tw = mc.textRenderer.getWidth(txt);
                 int bx = sw / 2 - tw / 2 - 10;
-                ctx.method_25294(bx, 12, bx + tw + 20, 30, 0xCC991122);
-                ctx.method_51439(mc.field_1772, txt, sw / 2 - tw / 2, 17, 0xFFFFFFFF, true);
+                ctx.fill(bx, 12, bx + tw + 20, 30, 0xCC991122);
+                ctx.drawText(mc.textRenderer, txt, sw / 2 - tw / 2, 17, 0xFFFFFFFF, true);
             }
         }
     }
 
-    private static void drawPoint(class_332 ctx, class_310 mc, double wx, double wy, double wz,
+    private static void drawPoint(DrawContext ctx, MinecraftClient mc, double wx, double wy, double wz,
                                   double ex, double ey, double ez,
                                   double fx, double fy, double fz,
                                   double rx, double rz,
@@ -206,17 +206,17 @@ final class BaseFinder {
         int x2 = (int) Math.round(sx + size);
         int y2 = (int) Math.round(sy + size);
 
-        ctx.method_25294(x1, y1, x2, y1 + 1, color);
-        ctx.method_25294(x1, y2 - 1, x2, y2, color);
-        ctx.method_25294(x1, y1, x1 + 1, y2, color);
-        ctx.method_25294(x2 - 1, y1, x2, y2, color);
+        ctx.fill(x1, y1, x2, y1 + 1, color);
+        ctx.fill(x1, y2 - 1, x2, y2, color);
+        ctx.fill(x1, y1, x1 + 1, y2, color);
+        ctx.fill(x2 - 1, y1, x2, y2, color);
 
         var t = Fx.t(label);
-        int lw = mc.field_1772.method_27525(t);
-        ctx.method_51439(mc.field_1772, t, (int) Math.round(sx) - lw / 2, Math.max(0, y1 - 11), color, true);
+        int lw = mc.textRenderer.getWidth(t);
+        ctx.drawText(mc.textRenderer, t, (int) Math.round(sx) - lw / 2, Math.max(0, y1 - 11), color, true);
     }
 
-    private static void scanWorld(class_310 mc, class_746 me) {
+    private static void scanWorld(MinecraftClient mc, ClientPlayerEntity me) {
         stashes.clear();
         spawners.clear();
         portals.clear();
@@ -231,20 +231,20 @@ final class BaseFinder {
         if (HunterConfig.susChunkEnabled) maxR = Math.max(maxR, Math.min(44, HunterConfig.susChunkRange));
         if (HunterConfig.chunkScannerEnabled) maxR = Math.max(maxR, Math.min(44, HunterConfig.chunkScannerRange));
 
-        class_2338 base = class_2338.method_49637(me.method_23317(), me.method_23318(), me.method_23321());
-        List<class_2338> storageBlocks = new ArrayList<>();
+        BlockPos base = BlockPos.ofFloored(me.getX(), me.getY(), me.getZ());
+        List<BlockPos> storageBlocks = new ArrayList<>();
         Set<Long> seenNewChunks = new HashSet<>();
         Map<Long, Integer> susCounts = new HashMap<>();
-        Map<Long, class_2338> susSample = new HashMap<>();
+        Map<Long, BlockPos> susSample = new HashMap<>();
 
         int step = 1;
         for (int dx = -maxR; dx <= maxR; dx += step) {
             for (int dy = -20; dy <= 24; dy += step) {
                 for (int dz = -maxR; dz <= maxR; dz += step) {
-                    class_2338 p = base.method_10069(dx, dy, dz);
-                    class_2680 st = mc.field_1687.method_8320(p);
-                    if (st.method_26215()) continue;
-                    String key = st.method_26204().method_9518().toLowerCase(Locale.ROOT);
+                    BlockPos p = base.add(dx, dy, dz);
+                    BlockState st = mc.world.getBlockState(p);
+                    if (st.isAir()) continue;
+                    String key = st.getBlock().getTranslationKey().toLowerCase(Locale.ROOT);
 
                     if (HunterConfig.stashFinderEnabled && isStashBlock(key)) {
                         storageBlocks.add(p);
@@ -255,16 +255,16 @@ final class BaseFinder {
                     if (HunterConfig.portalEspEnabled && (key.contains("nether_portal") || key.contains("end_portal"))) {
                         portals.add(new Marker(p, 0xFFDD33FF, "Portal"));
                     }
-                    if (HunterConfig.newChunksEnabled && (key.contains("water") || key.contains("lava")) && !st.method_26227().method_15771()) {
-                        long chunkKey = (((long) (p.method_10263() >> 4)) << 32) | ((p.method_10260() >> 4) & 0xFFFFFFFFL);
+                    if (HunterConfig.newChunksEnabled && (key.contains("water") || key.contains("lava")) && !st.getFluidState().isStill()) {
+                        long chunkKey = (((long) (p.getX() >> 4)) << 32) | ((p.getZ() >> 4) & 0xFFFFFFFFL);
                         if (seenNewChunks.add(chunkKey)) {
-                            newChunkMarkers.add(new class_2338((p.method_10263() >> 4) << 4, p.method_10264(), (p.method_10260() >> 4) << 4));
+                            newChunkMarkers.add(new BlockPos((p.getX() >> 4) << 4, p.getY(), (p.getZ() >> 4) << 4));
                         }
                     }
-                    if (HunterConfig.susChunkEnabled && isSusBlock(key, p.method_10264())) {
-                        long chunkKey = (((long) (p.method_10263() >> 4)) << 32) | ((p.method_10260() >> 4) & 0xFFFFFFFFL);
+                    if (HunterConfig.susChunkEnabled && isSusBlock(key, p.getY())) {
+                        long chunkKey = (((long) (p.getX() >> 4)) << 32) | ((p.getZ() >> 4) & 0xFFFFFFFFL);
                         susCounts.put(chunkKey, susCounts.getOrDefault(chunkKey, 0) + 1);
-                        susSample.putIfAbsent(chunkKey, new class_2338((p.method_10263() >> 4) << 4, p.method_10264(), (p.method_10260() >> 4) << 4));
+                        susSample.putIfAbsent(chunkKey, new BlockPos((p.getX() >> 4) << 4, p.getY(), (p.getZ() >> 4) << 4));
                     }
                     if (HunterConfig.chunkScannerEnabled && scannedTargets.size() < 40) {
                         String scanLbl = matchScanner(key);
@@ -277,12 +277,12 @@ final class BaseFinder {
         }
 
         if (HunterConfig.stashFinderEnabled && !storageBlocks.isEmpty()) {
-            for (class_2338 sb : storageBlocks) {
+            for (BlockPos sb : storageBlocks) {
                 boolean added = false;
                 for (StashCluster sc : stashes) {
-                    int ddx = sb.method_10263() - sc.cx;
-                    int ddy = sb.method_10264() - sc.cy;
-                    int ddz = sb.method_10260() - sc.cz;
+                    int ddx = sb.getX() - sc.cx;
+                    int ddy = sb.getY() - sc.cy;
+                    int ddz = sb.getZ() - sc.cz;
                     if (ddx * ddx + ddy * ddy + ddz * ddz <= 144) {
                         sc.count++;
                         added = true;
@@ -290,24 +290,24 @@ final class BaseFinder {
                     }
                 }
                 if (!added) {
-                    stashes.add(new StashCluster(sb.method_10263(), sb.method_10264(), sb.method_10260(), 1));
+                    stashes.add(new StashCluster(sb.getX(), sb.getY(), sb.getZ(), 1));
                 }
             }
             stashes.removeIf(sc -> sc.count < HunterConfig.stashMinCount);
             for (StashCluster sc : stashes) {
                 long key = (((long) (sc.cx >> 4)) << 32) | ((sc.cz >> 4) & 0xFFFFFFFFL);
                 if (alertedStashes.add(key)) {
-                    me.method_7353(class_2561.method_43470("\u00a76[Stash Finder] \u00a7f" + sc.count + " depolama blo\u011fu bulundu: " + sc.cx + ", " + sc.cy + ", " + sc.cz), false);
+                    me.sendMessage(Text.literal("\u00a76[Stash Finder] \u00a7f" + sc.count + " depolama blo\u011fu bulundu: " + sc.cx + ", " + sc.cy + ", " + sc.cz), false);
                 }
             }
         }
         if (HunterConfig.susChunkEnabled) {
             for (Map.Entry<Long, Integer> e : susCounts.entrySet()) {
                 if (e.getValue() >= HunterConfig.susChunkMinBlocks) {
-                    class_2338 pos = susSample.get(e.getKey());
+                    BlockPos pos = susSample.get(e.getKey());
                     susChunks.add(new Marker(pos, 0xFFFF6622, "SUS CHUNK (" + e.getValue() + ")"));
                     if (alertedSusChunks.add(e.getKey())) {
-                        me.method_7353(class_2561.method_43470("\u00a7e[Sus Chunk] \u00a7f" + e.getValue() + " \u015f\u00fcpheli blok: " + pos.method_10263() + ", " + pos.method_10260()), false);
+                        me.sendMessage(Text.literal("\u00a7e[Sus Chunk] \u00a7f" + e.getValue() + " \u015f\u00fcpheli blok: " + pos.getX() + ", " + pos.getZ()), false);
                     }
                 }
             }

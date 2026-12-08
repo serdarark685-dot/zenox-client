@@ -1,11 +1,11 @@
 package com.elytrahunter;
 
-import net.minecraft.class_1268;
-import net.minecraft.class_2338;
-import net.minecraft.class_243;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_746;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
 
 /**
  * Anarchy movement & utility modules:
@@ -19,9 +19,9 @@ final class AnarchyMovement {
 
     private AnarchyMovement() {}
 
-    static void tick(class_310 mc) {
-        class_746 p = mc.field_1724;
-        if (p == null || mc.field_1687 == null) {
+    static void tick(MinecraftClient mc) {
+        ClientPlayerEntity p = mc.player;
+        if (p == null || mc.world == null) {
             lastHurtTime = 0;
             afkTicks = 0;
             safeSneaking = false;
@@ -29,7 +29,7 @@ final class AnarchyMovement {
         }
 
         autoRespawn(mc, p);
-        if (mc.field_1755 != null) return;
+        if (mc.currentScreen != null) return;
 
         velocity(p);
         step(mc, p);
@@ -39,72 +39,72 @@ final class AnarchyMovement {
     }
 
     // ------------------------------------------------------------------ Velocity
-    private static void velocity(class_746 p) {
-        int ht = p.field_6235;
+    private static void velocity(ClientPlayerEntity p) {
+        int ht = p.hurtTime;
         if (HunterConfig.velocityEnabled && ht > 0 && ht > lastHurtTime) {
-            class_243 v = p.method_18798();
+            Vec3d v = p.getVelocity();
             double h = HunterConfig.velocityHorizontal / 100.0;
             double vert = HunterConfig.velocityVertical / 100.0;
-            p.method_18800(v.field_1352 * h, v.field_1351 * vert, v.field_1350 * h);
+            p.setVelocity(v.x * h, v.y * vert, v.z * h);
         }
         lastHurtTime = ht;
     }
 
     // ------------------------------------------------------------------ Step
-    private static void step(class_310 mc, class_746 p) {
-        if (!HunterConfig.stepEnabled || !p.field_5976 || !p.method_24828()) return;
-        if (p.method_5799() || p.method_5771() || p.method_6128()) return;
+    private static void step(MinecraftClient mc, ClientPlayerEntity p) {
+        if (!HunterConfig.stepEnabled || !p.horizontalCollision || !p.isOnGround()) return;
+        if (p.isTouchingWater() || p.isInLava() || p.isGliding()) return;
 
-        class_243 v = p.method_18798();
-        if (v.field_1352 * v.field_1352 + v.field_1350 * v.field_1350 < 1.0E-5) return;
+        Vec3d v = p.getVelocity();
+        if (v.x * v.x + v.z * v.z < 1.0E-5) return;
 
         double yBoost = 0.42 + (HunterConfig.stepHeight - 1) * 0.12;
-        class_2338 above = class_2338.method_49637(p.method_23317(), p.method_23318() + HunterConfig.stepHeight + 1.0, p.method_23321());
-        if (mc.field_1687.method_8320(above).method_26215()) {
-            p.method_18800(v.field_1352, yBoost, v.field_1350);
+        BlockPos above = BlockPos.ofFloored(p.getX(), p.getY() + HunterConfig.stepHeight + 1.0, p.getZ());
+        if (mc.world.getBlockState(above).isAir()) {
+            p.setVelocity(v.x, yBoost, v.z);
         }
     }
 
     // ------------------------------------------------------------------ NoFall
-    private static void noFall(class_746 p) {
-        if (!HunterConfig.noFallEnabled || p.method_6128()) return;
-        if (p.field_6017 > 2.5f) {
-            p.field_6017 = 0.0f;
-            class_243 v = p.method_18798();
-            if (v.field_1351 < -0.45) {
-                p.method_18800(v.field_1352, -0.1, v.field_1350);
+    private static void noFall(ClientPlayerEntity p) {
+        if (!HunterConfig.noFallEnabled || p.isGliding()) return;
+        if (p.fallDistance > 2.5f) {
+            p.fallDistance = 0.0f;
+            Vec3d v = p.getVelocity();
+            if (v.y < -0.45) {
+                p.setVelocity(v.x, -0.1, v.z);
             }
         }
     }
 
     // ------------------------------------------------------------------ SafeWalk
-    private static void safeWalk(class_310 mc, class_746 p) {
-        if (!HunterConfig.safeWalkEnabled || !p.method_24828() || p.method_6128()) {
+    private static void safeWalk(MinecraftClient mc, ClientPlayerEntity p) {
+        if (!HunterConfig.safeWalkEnabled || !p.isOnGround() || p.isGliding()) {
             if (safeSneaking) {
-                mc.field_1690.field_1832.method_23481(false);
+                mc.options.sneakKey.setPressed(false);
                 safeSneaking = false;
             }
             return;
         }
-        class_243 v = p.method_18798();
-        class_2338 nextBelow = class_2338.method_49637(
-                p.method_23317() + v.field_1352 * 2.0,
-                p.method_23318() - 0.6,
-                p.method_23321() + v.field_1350 * 2.0
+        Vec3d v = p.getVelocity();
+        BlockPos nextBelow = BlockPos.ofFloored(
+                p.getX() + v.x * 2.0,
+                p.getY() - 0.6,
+                p.getZ() + v.z * 2.0
         );
-        class_2680 st = mc.field_1687.method_8320(nextBelow);
-        boolean edge = st.method_26215() || st.method_45474();
+        BlockState st = mc.world.getBlockState(nextBelow);
+        boolean edge = st.isAir() || st.isReplaceable();
         if (edge) {
-            mc.field_1690.field_1832.method_23481(true);
+            mc.options.sneakKey.setPressed(true);
             safeSneaking = true;
         } else if (safeSneaking) {
-            mc.field_1690.field_1832.method_23481(false);
+            mc.options.sneakKey.setPressed(false);
             safeSneaking = false;
         }
     }
 
     // ------------------------------------------------------------------ AntiAFK
-    private static void antiAfk(class_310 mc, class_746 p) {
+    private static void antiAfk(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.antiAfkEnabled) {
             afkTicks = 0;
             return;
@@ -113,21 +113,21 @@ final class AnarchyMovement {
         int intervalTicks = Math.max(20, HunterConfig.antiAfkInterval * 20);
         if (afkTicks >= intervalTicks) {
             afkTicks = 0;
-            p.method_36456(p.method_36454() + 1.5f);
-            p.method_6104(class_1268.field_5808);
-            if (p.method_24828()) {
-                p.method_6043();
+            p.setYaw(p.getYaw() + 1.5f);
+            p.swingHand(Hand.MAIN_HAND);
+            if (p.isOnGround()) {
+                p.jump();
             }
         }
     }
 
     // ------------------------------------------------------------------ AutoRespawn
-    private static void autoRespawn(class_310 mc, class_746 p) {
+    private static void autoRespawn(MinecraftClient mc, ClientPlayerEntity p) {
         if (!HunterConfig.autoRespawnEnabled) return;
-        if (p.method_29504()) {
-            p.method_7331();
-            if (mc.field_1755 != null) {
-                mc.method_1507(null);
+        if (p.isDead()) {
+            p.requestRespawn();
+            if (mc.currentScreen != null) {
+                mc.setScreen(null);
             }
         }
     }
