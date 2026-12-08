@@ -3,55 +3,44 @@ package com.elytrahunter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.class_1268;
+import net.minecraft.class_1304;
+import net.minecraft.class_1661;
+import net.minecraft.class_1792;
+import net.minecraft.class_1802;
+import net.minecraft.class_238;
+import net.minecraft.class_243;
+import net.minecraft.class_2561;
+import net.minecraft.class_2960;
+import net.minecraft.class_310;
+import net.minecraft.class_3489;
+import net.minecraft.class_3532;
+import net.minecraft.class_742;
+import net.minecraft.class_746;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Set;
 
 /**
- * Zenox Client (formerly Elytra Hunter) 1.2.2
- *
- * Modules: Elytra Hunter, Anchor/Crystal Aura, Totems, Kill Aura, movement (Flight, NoClip, Boat/Elytra Fly, ...), ESP. ClickGUI = Right Shift.
- *
- * Hunting logic = 1.0.0 logic (ported from the compiled classes, same constants).
- * 1.1.0: config (firework interval), settings screen, always-on HUD tab, target marker.
- * 1.2.0: elytra-target options (smooth rotation, prediction modes, aim point, safe mode, far firework interval).
+ * Zenox Client 1.3.0
  */
 public class ElytraHunterClient implements ClientModInitializer {
 
     public enum State { APPROACH, RETREAT }
 
-    // ---- constants of the original 1.0.0 ----
-    private static final double SCAN_RANGE = 96.0;        // new target search radius
-    private static final double KEEP_RANGE = 144.0;       // target is dropped beyond this
+    private static final double SCAN_RANGE = 96.0;
+    private static final double KEEP_RANGE = 144.0;
     private static final double ATTACK_REACH = 3.0;
-    private static final double NO_BOOST_DIST = 5.0;      // no rockets while closer than this (approach)
+    private static final double NO_BOOST_DIST = 5.0;
     private static final int RETREAT_MAX_TICKS = 12;
     private static final float MIN_COOLDOWN = 0.9f;
-    private static final Set<String> FRIENDS = Set.of();  // names that are never targeted
-
-    // ---- hotkeys (polled with GLFW, only while no screen is open) ----
-    private static final int KEY_MENU = GLFW.GLFW_KEY_RIGHT_SHIFT;
-    private static final int KEY_TOGGLE = GLFW.GLFW_KEY_H;
+    private static final Set<String> FRIENDS = Set.of();
 
     private static ElytraHunterClient instance;
 
     private State state = State.APPROACH;
-    private AbstractClientPlayerEntity target;
-    private Vec3d lastTargetPos;
+    private class_742 target;
+    private class_243 lastTargetPos;
     private int retreatTicks;
     private int tickCounter;
     private int rocketCooldown = 1000;
@@ -59,17 +48,17 @@ public class ElytraHunterClient implements ClientModInitializer {
     private boolean active;
     private boolean menuKeyWas;
     private boolean toggleKeyWas;
+    private final boolean[] moduleKeyWas = new boolean[128];
 
-    // ---- snapshots used by the HUD for smooth interpolation (written at END tick) ----
-    Vec3d prevEye, curEye, prevTarget, curTarget;
+    class_243 prevEye, curEye, prevTarget, curTarget;
     float prevYaw, curYaw, prevPitch, curPitch;
     long tickEndNanos = System.nanoTime();
-    private AbstractClientPlayerEntity snapTarget;
+    private class_742 snapTarget;
     private boolean hasSnap;
 
     public static ElytraHunterClient instance() { return instance; }
     public State getState() { return state; }
-    public AbstractClientPlayerEntity getTarget() { return target; }
+    public class_742 getTarget() { return target; }
     public boolean isActive() { return active; }
 
     @Override
@@ -78,59 +67,75 @@ public class ElytraHunterClient implements ClientModInitializer {
         HunterConfig.load();
         ClientTickEvents.START_CLIENT_TICK.register(this::tick);
         ClientTickEvents.END_CLIENT_TICK.register(this::endTick);
-        HudElementRegistry.addLast(Identifier.of("elytrahunter", "hud"),
-                (context, tickCounter) -> HunterHud.render(context, MinecraftClient.getInstance()));
+        HudElementRegistry.addLast(class_2960.method_60655("elytrahunter", "hud"),
+                (context, tickCounter) -> HunterHud.render(context, class_310.method_1551()));
     }
 
     // ------------------------------------------------------------------ keys
-    private void pollKeys(MinecraftClient mc) {
-        if (mc.getWindow() == null) return;
-        long window = mc.getWindow().getHandle();
-        boolean menuDown = GLFW.glfwGetKey(window, KEY_MENU) == GLFW.GLFW_PRESS;
-        boolean toggleDown = GLFW.glfwGetKey(window, KEY_TOGGLE) == GLFW.GLFW_PRESS;
+    private void pollKeys(class_310 mc) {
+        if (mc.method_22683() == null) return;
+        long window = mc.method_22683().method_4490();
+        boolean menuDown = HunterConfig.menuKey >= 0 && GLFW.glfwGetKey(window, HunterConfig.menuKey) == GLFW.GLFW_PRESS;
+        boolean toggleDown = HunterConfig.toggleKey >= 0 && GLFW.glfwGetKey(window, HunterConfig.toggleKey) == GLFW.GLFW_PRESS;
 
-        if (mc.currentScreen == null && mc.player != null) {
+        boolean canAct = mc.field_1755 == null && mc.field_1724 != null;
+        if (canAct) {
             if (menuDown && !menuKeyWas) {
-                mc.setScreen(new HunterScreen());
+                mc.method_1507(new HunterScreen());
             }
             if (toggleDown && !toggleKeyWas) {
                 HunterConfig.enabled = !HunterConfig.enabled;
                 HunterConfig.save();
-                mc.player.sendMessage(Text.literal("Zenox Client: "
+                mc.field_1724.method_7353(class_2561.method_43470("Zenox Client: "
                         + (HunterConfig.enabled ? "A\u00c7IK" : "KAPALI")), true);
             }
         }
         menuKeyWas = menuDown;
         toggleKeyWas = toggleDown;
+
+        int n = Math.min(Modules.ALL.size(), moduleKeyWas.length);
+        for (int i = 0; i < n; i++) {
+            Modules.Module m = Modules.ALL.get(i);
+            boolean down = m.keybind >= 0 && GLFW.glfwGetKey(window, m.keybind) == GLFW.GLFW_PRESS;
+            if (canAct && down && !moduleKeyWas[i]) {
+                m.toggle.run();
+                HunterConfig.save();
+                mc.field_1724.method_7353(class_2561.method_43470(m.name + ": "
+                        + (m.on.getAsBoolean() ? "A\u00c7IK" : "KAPALI")), true);
+            }
+            moduleKeyWas[i] = down;
+        }
     }
 
-    // ------------------------------------------------------------------ main tick (original logic)
-    private void tick(MinecraftClient mc) {
+    // ------------------------------------------------------------------ main tick
+    private void tick(class_310 mc) {
         pollKeys(mc);
 
-        // combat modules (each one returns true when it acted this tick)
         boolean busy = false;
-        if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+        if (mc.field_1724 != null && mc.field_1687 != null && mc.field_1761 != null) {
             AutoTotem.tick(mc);
             Movement.tick(mc);
+            Freecam.tick(mc);
+            AnarchyMovement.tick(mc);
             KillAura.tick(mc);
+            AnarchyCombat.tick(mc);
+            BaseFinder.tick(mc);
             busy |= CrystalAura.tick(mc);
             busy |= AnchorAura.tick(mc);
         }
 
-        ClientPlayerEntity player = mc.player;
-        if (player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null) {
+        class_746 player = mc.field_1724;
+        if (player == null || mc.field_1687 == null || mc.field_1761 == null || mc.field_1755 != null) {
             reset(mc);
             return;
         }
         if (!HunterConfig.enabled
-                || !player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA)
+                || !player.method_6118(class_1304.field_6174).method_31574(class_1802.field_8833)
                 || !hasRocket(player)) {
             reset(mc);
             return;
         }
         if (busy) {
-            // a combat module just used the hotbar / rotation: skip the hunter logic for this tick
             releaseJump(mc);
             return;
         }
@@ -149,23 +154,21 @@ public class ElytraHunterClient implements ClientModInitializer {
             return;
         }
 
-        Vec3d targetPos = new Vec3d(target.getX(), target.getY() + target.getHeight() * 0.5, target.getZ());
-        Vec3d targetVel = lastTargetPos == null ? Vec3d.ZERO : targetPos.subtract(lastTargetPos);
+        class_243 targetPos = new class_243(target.method_23317(), target.method_23318() + target.method_17682() * 0.5, target.method_23321());
+        class_243 targetVel = lastTargetPos == null ? class_243.field_1353 : targetPos.method_1020(lastTargetPos);
         lastTargetPos = targetPos;
 
-        Vec3d eye = new Vec3d(player.getX(), player.getEyeY(), player.getZ());
-        double dist = eye.distanceTo(targetPos);
-        double speed = Math.max(player.getVelocity().length(), 1.0);
-        Vec3d aim = predictAim(targetPos, targetVel, dist, speed);
+        class_243 eye = new class_243(player.method_23317(), player.method_23320(), player.method_23321());
+        double dist = eye.method_1022(targetPos);
+        double speed = Math.max(player.method_18798().method_1033(), 1.0);
+        class_243 aim = predictAim(targetPos, targetVel, dist, speed);
         if (HunterConfig.aimPoint == 1) {
-            // aim at the eyes instead of the middle of the body
-            aim = aim.add(0.0, target.getEyeY() - targetPos.y, 0.0);
+            aim = aim.method_1031(0.0, target.method_23320() - targetPos.field_1351, 0.0);
         }
 
-        if (!player.isGliding()) {
-            // on the ground / falling: tap jump every other tick to open the elytra
+        if (!player.method_6128()) {
             jumpHeld = true;
-            mc.options.jumpKey.setPressed(tickCounter % 2 == 0);
+            mc.field_1690.field_1903.method_23481(tickCounter % 2 == 0);
             lookAt(player, eye, aim);
             return;
         }
@@ -174,9 +177,8 @@ public class ElytraHunterClient implements ClientModInitializer {
         equipSword(player);
 
         if (HunterConfig.safeMode
-                && !mc.world.isSpaceEmpty(player, player.getBoundingBox().offset(player.getVelocity()))) {
-            // about to hit something next tick: nudge upwards
-            player.addVelocity(0.0, 0.1, 0.0);
+                && !mc.field_1687.method_8587(player, player.method_5829().method_997(player.method_18798()))) {
+            player.method_5762(0.0, 0.1, 0.0);
         }
 
         if (state == State.APPROACH) {
@@ -185,31 +187,28 @@ public class ElytraHunterClient implements ClientModInitializer {
                 useFirework(mc, player, dist);
             }
             if (reachDistance(eye, target) <= ATTACK_REACH
-                    && player.getAttackCooldownProgress(0.0f) >= MIN_COOLDOWN) {
-                mc.interactionManager.attackEntity(player, target);
-                player.swingHand(Hand.MAIN_HAND);
-                // already farther than the retreat distance (or retreat set very small): keep attacking
+                    && player.method_7261(0.0f) >= MIN_COOLDOWN) {
+                mc.field_1761.method_2918(player, target);
+                player.method_6104(class_1268.field_5808);
                 state = (!HunterConfig.beeMode && dist < HunterConfig.retreatDistance) ? State.RETREAT : State.APPROACH;
                 retreatTicks = 0;
             }
         } else {
             if (HunterConfig.beeMode) {
-                // bee mode switched on while retreating: go straight back to attacking
                 state = State.APPROACH;
                 return;
             }
             retreatTicks++;
-            Vec3d away = eye.subtract(targetPos);
-            if (away.lengthSquared() < 1.0E-4) {
-                away = new Vec3d(0.0, 1.0, 0.0);
+            class_243 away = eye.method_1020(targetPos);
+            if (away.method_1027() < 1.0E-4) {
+                away = new class_243(0.0, 1.0, 0.0);
             }
-            Vec3d retreatPoint = eye.add(away.normalize().multiply(8.0)).add(0.0, 1.0, 0.0);
+            class_243 retreatPoint = eye.method_1019(away.method_1029().method_1021(8.0)).method_1031(0.0, 1.0, 0.0);
             lookAt(player, eye, retreatPoint);
             if (HunterConfig.retreatFireworks) {
                 useFirework(mc, player, dist);
             }
 
-            // turn back as soon as we are far enough (menu setting) or the safety cap is hit
             boolean farEnough = dist >= HunterConfig.retreatDistance;
             if (farEnough || retreatTicks >= RETREAT_MAX_TICKS) {
                 state = State.APPROACH;
@@ -217,19 +216,19 @@ public class ElytraHunterClient implements ClientModInitializer {
         }
     }
 
-    private boolean valid(ClientPlayerEntity player, AbstractClientPlayerEntity t) {
-        return t.isAlive() && !t.isRemoved() && !t.isSpectator() && player.distanceTo(t) <= KEEP_RANGE;
+    private boolean valid(class_746 player, class_742 t) {
+        return t.method_5805() && !t.method_31481() && !t.method_7325() && player.method_5739(t) <= KEEP_RANGE;
     }
 
-    private AbstractClientPlayerEntity findTarget(MinecraftClient mc, ClientPlayerEntity player) {
-        AbstractClientPlayerEntity best = null;
+    private class_742 findTarget(class_310 mc, class_746 player) {
+        class_742 best = null;
         double bestDist = SCAN_RANGE;
-        for (AbstractClientPlayerEntity other : mc.world.getPlayers()) {
+        for (class_742 other : mc.field_1687.method_18456()) {
             if (other == player) continue;
-            if (!other.isAlive()) continue;
-            if (other.isSpectator()) continue;
-            if (FRIENDS.contains(other.getGameProfile().name())) continue;
-            double d = player.distanceTo(other);
+            if (!other.method_5805()) continue;
+            if (other.method_7325()) continue;
+            if (FRIENDS.contains(other.method_7334().name())) continue;
+            double d = player.method_5739(other);
             if (d < bestDist) {
                 bestDist = d;
                 best = other;
@@ -238,122 +237,111 @@ public class ElytraHunterClient implements ClientModInitializer {
         return best;
     }
 
-    /** Distance from a point to the closest point of the target's hitbox. */
-    private double reachDistance(Vec3d from, AbstractClientPlayerEntity t) {
-        Box box = t.getBoundingBox();
-        double x = MathHelper.clamp(from.x, box.minX, box.maxX);
-        double y = MathHelper.clamp(from.y, box.minY, box.maxY);
-        double z = MathHelper.clamp(from.z, box.minZ, box.maxZ);
-        return from.distanceTo(new Vec3d(x, y, z));
+    private double reachDistance(class_243 from, class_742 t) {
+        class_238 box = t.method_5829();
+        double x = class_3532.method_15350(from.field_1352, box.field_1323, box.field_1320);
+        double y = class_3532.method_15350(from.field_1351, box.field_1322, box.field_1325);
+        double z = class_3532.method_15350(from.field_1350, box.field_1321, box.field_1324);
+        return from.method_1022(new class_243(x, y, z));
     }
 
-    private void lookAt(ClientPlayerEntity player, Vec3d from, Vec3d to) {
-        double dx = to.x - from.x;
-        double dy = to.y - from.y;
-        double dz = to.z - from.z;
+    private void lookAt(class_746 player, class_243 from, class_243 to) {
+        double dx = to.field_1352 - from.field_1352;
+        double dy = to.field_1351 - from.field_1351;
+        double dz = to.field_1350 - from.field_1350;
         double horizontal = Math.sqrt(dx * dx + dz * dz);
-        float yaw = (float) (MathHelper.atan2(dz, dx) * 180.0 / Math.PI) - 90.0f;
-        float pitch = MathHelper.clamp((float) (-(MathHelper.atan2(dy, horizontal) * 180.0 / Math.PI)), -90.0f, 90.0f);
+        float yaw = (float) (class_3532.method_15349(dz, dx) * 180.0 / Math.PI) - 90.0f;
+        float pitch = class_3532.method_15363((float) (-(class_3532.method_15349(dy, horizontal) * 180.0 / Math.PI)), -90.0f, 90.0f);
 
         if (!HunterConfig.smoothRotation) {
-            player.setYaw(yaw);
-            player.setPitch(pitch);
+            player.method_36456(yaw);
+            player.method_36457(pitch);
             return;
         }
 
-        // speed-limited turning (menu: yaw / pitch speed in degrees per tick)
-        float deltaYaw = MathHelper.wrapDegrees(yaw - player.getYaw());
-        float deltaPitch = pitch - player.getPitch();
+        float deltaYaw = class_3532.method_15393(yaw - player.method_36454());
+        float deltaPitch = pitch - player.method_36455();
         double now = System.currentTimeMillis();
-        // gentle wobble so the turn rate is not perfectly constant (1.0x .. 1.5x)
         float wobble = 1.25f + 0.25f * (float) Math.sin(now / 300.0);
-        // target is behind us: turn harder
         float behind = Math.abs(deltaYaw) > 90.0f ? 1.5f : 1.0f;
         float maxYaw = HunterConfig.yawSpeed * wobble * behind;
         float maxPitch = HunterConfig.pitchSpeed * wobble;
-        float moveYaw = MathHelper.clamp(deltaYaw, -maxYaw, maxYaw);
-        float movePitch = MathHelper.clamp(deltaPitch, -maxPitch, maxPitch);
-        // tiny drift once almost aligned
+        float moveYaw = class_3532.method_15363(deltaYaw, -maxYaw, maxYaw);
+        float movePitch = class_3532.method_15363(deltaPitch, -maxPitch, maxPitch);
         if (Math.abs(deltaYaw) + Math.abs(deltaPitch) < 5.0f) {
             float drift = (float) (Math.sin(now / 90.0) * 0.07 + Math.cos(now / 130.0) * 0.05);
             moveYaw += drift * 0.2f;
             movePitch += drift * 0.8f;
         }
-        player.setYaw(player.getYaw() + moveYaw);
-        player.setPitch(MathHelper.clamp(player.getPitch() + movePitch, -90.0f, 90.0f));
+        player.method_36456(player.method_36454() + moveYaw);
+        player.method_36457(class_3532.method_15363(player.method_36455() + movePitch, -90.0f, 90.0f));
     }
 
-    /** Where to aim, depending on the prediction mode chosen in the menu. */
-    private Vec3d predictAim(Vec3d targetPos, Vec3d targetVel, double dist, double speed) {
+    private class_243 predictAim(class_243 targetPos, class_243 targetVel, double dist, double speed) {
         switch (HunterConfig.predictMode) {
             case 0:
                 return targetPos;
             case 2:
-                return targetPos.add(targetVel.multiply(HunterConfig.predictMultiplier));
+                return targetPos.method_1019(targetVel.method_1021(HunterConfig.predictMultiplier));
             default: {
-                double lead = MathHelper.clamp(dist / speed, 0.0, 4.0);
-                return targetPos.add(targetVel.multiply(lead));
+                double lead = class_3532.method_15350(dist / speed, 0.0, 4.0);
+                return targetPos.method_1019(targetVel.method_1021(lead));
             }
         }
     }
 
-    /**
-     * Fires a rocket, at most once every HunterConfig.fireworkInterval ticks.
-     * Offhand mode: use the offhand rocket.
-     * Hotbar mode: select the rocket slot, use it, and switch straight back - all in the same tick.
-     */
-    private void useFirework(MinecraftClient mc, ClientPlayerEntity player, double dist) {
+    private void useFirework(class_310 mc, class_746 player, double dist) {
         int interval = dist > HunterConfig.farDistance ? HunterConfig.farInterval : HunterConfig.fireworkInterval;
         if (rocketCooldown < Math.max(1, interval)) return;
 
         if (HunterConfig.hotbarMode) {
-            PlayerInventory inv = player.getInventory();
-            int rocketSlot = findHotbar(inv, Items.FIREWORK_ROCKET);
+            class_1661 inv = player.method_31548();
+            int rocketSlot = findHotbar(inv, class_1802.field_8639);
             if (rocketSlot < 0) return;
-            int previous = inv.getSelectedSlot();
-            inv.setSelectedSlot(rocketSlot);
-            mc.interactionManager.interactItem(player, Hand.MAIN_HAND);
-            inv.setSelectedSlot(previous);
+            int previous = inv.method_67532();
+            inv.method_61496(rocketSlot);
+            mc.field_1761.method_2919(player, class_1268.field_5808);
+            inv.method_61496(previous);
         } else {
-            if (!player.getOffHandStack().isOf(Items.FIREWORK_ROCKET)) return;
-            mc.interactionManager.interactItem(player, Hand.OFF_HAND);
+            if (!player.method_6079().method_31574(class_1802.field_8639)) return;
+            mc.field_1761.method_2919(player, class_1268.field_5810);
         }
         rocketCooldown = 0;
     }
 
-    private boolean hasRocket(ClientPlayerEntity player) {
+    private boolean hasRocket(class_746 player) {
         if (!HunterConfig.hotbarMode) {
-            return player.getOffHandStack().isOf(Items.FIREWORK_ROCKET);
+            return player.method_6079().method_31574(class_1802.field_8639);
         }
-        return findHotbar(player.getInventory(), Items.FIREWORK_ROCKET) >= 0;
+        return findHotbar(player.method_31548(), class_1802.field_8639) >= 0;
     }
 
-    private int findHotbar(PlayerInventory inv, Item item) {
+    private int findHotbar(class_1661 inv, class_1792 item) {
         for (int i = 0; i < 9; i++) {
-            if (inv.getStack(i).isOf(item)) return i;
+            if (inv.method_5438(i).method_31574(item)) return i;
         }
         return -1;
     }
 
-    private void equipSword(ClientPlayerEntity player) {
-        if (player.getMainHandStack().isIn(ItemTags.SWORDS)) return;
-        PlayerInventory inv = player.getInventory();
+    private void equipSword(class_746 player) {
+        if (player.method_6047().method_31573(class_3489.field_42611)) return;
+        class_1661 inv = player.method_31548();
         for (int i = 0; i < 9; i++) {
-            if (inv.getStack(i).isIn(ItemTags.SWORDS)) {
-                inv.setSelectedSlot(i);
+            if (inv.method_5438(i).method_31573(class_3489.field_42611)) {
+                inv.method_61496(i);
                 return;
             }
         }
     }
 
-    private void releaseJump(MinecraftClient mc) {
+    private void releaseJump(class_310 mc) {
         if (jumpHeld) {
-            mc.options.jumpKey.setPressed(false);
+            mc.field_1690.field_1903.method_23481(false);
             jumpHeld = false;
         }
     }
 
-    private void reset(MinecraftClient mc) {
+    private void reset(class_310 mc) {
         releaseJump(mc);
         target = null;
         lastTargetPos = null;
@@ -362,26 +350,26 @@ public class ElytraHunterClient implements ClientModInitializer {
         active = false;
     }
 
-    // ------------------------------------------------------------------ HUD snapshots
-    private void endTick(MinecraftClient mc) {
-        ClientPlayerEntity p = mc.player;
-        if (p == null || mc.world == null) {
+    private void endTick(class_310 mc) {
+        class_746 p = mc.field_1724;
+        CombatUtil.restoreSilentRotation(p);
+        if (p == null || mc.field_1687 == null) {
             hasSnap = false;
             curTarget = null;
             snapTarget = null;
             return;
         }
-        Vec3d eye = new Vec3d(p.getX(), p.getEyeY(), p.getZ());
+        class_243 eye = new class_243(p.method_23317(), p.method_23320(), p.method_23321());
         prevEye = hasSnap && curEye != null ? curEye : eye;
         curEye = eye;
-        prevYaw = hasSnap ? curYaw : p.getYaw();
-        curYaw = p.getYaw();
-        prevPitch = hasSnap ? curPitch : p.getPitch();
-        curPitch = p.getPitch();
+        prevYaw = hasSnap ? curYaw : p.method_36454();
+        curYaw = p.method_36454();
+        prevPitch = hasSnap ? curPitch : p.method_36455();
+        curPitch = p.method_36455();
         hasSnap = true;
 
         if (target != null && active) {
-            Vec3d c = new Vec3d(target.getX(), target.getY() + target.getHeight() * 0.5, target.getZ());
+            class_243 c = new class_243(target.method_23317(), target.method_23318() + target.method_17682() * 0.5, target.method_23321());
             prevTarget = (curTarget == null || snapTarget != target) ? c : curTarget;
             curTarget = c;
             snapTarget = target;

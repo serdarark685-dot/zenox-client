@@ -1,8 +1,8 @@
 package com.elytrahunter;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.class_310;
+import net.minecraft.class_327;
+import net.minecraft.class_332;
 
 /**
  * Resolution-independent 2D drawing for the ClickGUI and side tab.
@@ -16,26 +16,26 @@ final class Gfx {
     private Gfx() {}
 
     /** Real pixels per virtual pixel: window height / 1080 times the user's UI scale. */
-    static double k(MinecraftClient mc) {
-        return Math.max(0.5, mc.getWindow().getHeight() / 1080.0 * HunterConfig.uiScale / 100.0);
+    static double k(class_310 mc) {
+        return Math.max(0.5, mc.method_22683().method_4507() / 1080.0 * HunterConfig.uiScale / 100.0);
     }
 
-    static int virtualWidth(MinecraftClient mc) {
-        return (int) (mc.getWindow().getWidth() / k(mc));
+    static int virtualWidth(class_310 mc) {
+        return (int) (mc.method_22683().method_4480() / k(mc));
     }
 
-    static int virtualHeight(MinecraftClient mc) {
-        return (int) (mc.getWindow().getHeight() / k(mc));
+    static int virtualHeight(class_310 mc) {
+        return (int) (mc.method_22683().method_4507() / k(mc));
     }
 
-    static void begin(DrawContext ctx, MinecraftClient mc) {
-        float f = (float) (k(mc) / mc.getWindow().getScaleFactor());
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().scale(f, f);
+    static void begin(class_332 ctx, class_310 mc) {
+        float f = (float) (k(mc) / mc.method_22683().method_4495());
+        ctx.method_51448().pushMatrix();
+        ctx.method_51448().scale(f, f);
     }
 
-    static void end(DrawContext ctx) {
-        ctx.getMatrices().popMatrix();
+    static void end(class_332 ctx) {
+        ctx.method_51448().popMatrix();
     }
 
     // ------------------------------------------------------------------ colours
@@ -60,13 +60,13 @@ final class Gfx {
 
     // ------------------------------------------------------------------ shapes
     /** Filled rounded rectangle with anti-aliased corners. */
-    static void rrect(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+    static void rrect(class_332 ctx, int x, int y, int w, int h, int r, int color) {
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
         if (r == 0 || (color >>> 24) == 0) {
-            ctx.fill(x, y, x + w, y + h, color);
+            ctx.method_25294(x, y, x + w, y + h, color);
             return;
         }
-        ctx.fill(x, y + r, x + w, y + h - r, color);
+        ctx.method_25294(x, y + r, x + w, y + h - r, color);
         int a = color >>> 24;
         int rgb = color & 0x00FFFFFF;
         for (int i = 0; i < r; i++) {
@@ -80,23 +80,23 @@ final class Gfx {
             int yTop = y + i;
             int yBot = y + h - 1 - i;
             if (x2 > x1) {
-                ctx.fill(x1, yTop, x2, yTop + 1, color);
-                ctx.fill(x1, yBot, x2, yBot + 1, color);
+                ctx.method_25294(x1, yTop, x2, yTop + 1, color);
+                ctx.method_25294(x1, yBot, x2, yBot + 1, color);
             }
-            ctx.fill(x + whole, yTop, x + whole + 1, yTop + 1, edge);
-            ctx.fill(x + w - whole - 1, yTop, x + w - whole, yTop + 1, edge);
-            ctx.fill(x + whole, yBot, x + whole + 1, yBot + 1, edge);
-            ctx.fill(x + w - whole - 1, yBot, x + w - whole, yBot + 1, edge);
+            ctx.method_25294(x + whole, yTop, x + whole + 1, yTop + 1, edge);
+            ctx.method_25294(x + w - whole - 1, yTop, x + w - whole, yTop + 1, edge);
+            ctx.method_25294(x + whole, yBot, x + whole + 1, yBot + 1, edge);
+            ctx.method_25294(x + w - whole - 1, yBot, x + w - whole, yBot + 1, edge);
         }
     }
 
     // ------------------------------------------------------------------ text
-    static void text(DrawContext ctx, TextRenderer tr, String s, boolean bold, int x, int y, int color) {
-        ctx.drawText(tr, bold ? Fx.hb(s) : Fx.h(s), x, y, color, false);
+    static void text(class_332 ctx, class_327 tr, String s, boolean bold, int x, int y, int color) {
+        ctx.method_51439(tr, bold ? Fx.hb(s) : Fx.h(s), x, y, color, false);
     }
 
-    static int width(TextRenderer tr, String s, boolean bold) {
-        return tr.getWidth(bold ? Fx.hb(s) : Fx.h(s));
+    static int width(class_327 tr, String s, boolean bold) {
+        return tr.method_27525(bold ? Fx.hb(s) : Fx.h(s));
     }
 
     /** Y to pass to text() so the text sits in the vertical middle of a row (the font baseline is fixed at y + 7). */

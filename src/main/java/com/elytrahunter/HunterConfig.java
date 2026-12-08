@@ -1,103 +1,88 @@
 package com.elytrahunter;
 
 import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
 
-/** Tiny properties-file config: .minecraft/config/elytrahunter.properties (file name kept so old settings survive the rename to Zenox Client) */
+/** Properties-file config: .minecraft/config/elytrahunter.properties */
 public final class HunterConfig {
     public static final int MIN_INTERVAL = 1;
     public static final int MAX_INTERVAL = 40;
 
     /** Master switch (H key / menu). */
     public static boolean enabled = true;
-    /** Ticks between two firework uses (20 ticks = 1 second). Original behaviour = 2. */
+    /** Customizable hotkeys. */
+    public static int menuKey = GLFW.GLFW_KEY_RIGHT_SHIFT;
+    public static int toggleKey = GLFW.GLFW_KEY_H;
+
+    /** Ticks between two firework uses (20 ticks = 1 second). */
     public static int fireworkInterval = 2;
-    /** After a hit: turn back toward the target once this far away (blocks). */
     public static double retreatDistance = 8.0;
     public static final double MIN_RETREAT = 0.5;
     public static final double MAX_RETREAT = 30.0;
-    /** Keep firing rockets while retreating (original behaviour = true). */
     public static boolean retreatFireworks = false;
-    /** true = rockets come from the hotbar (select rocket, use, back to sword). false = offhand. */
     public static boolean hotbarMode = false;
-    /** Slowly cycling rainbow GUI colours instead of fixed neon blue. */
-    public static boolean rgb = true;
-    /** Rotating square + dot over the locked target. */
+    public static boolean rgb = false;
     public static boolean showMarker = true;
-    /** Always-visible mini tab on the left edge. */
     public static boolean showPanel = true;
-
-    /** Bee mode: never retreat after a hit, keep circling the target and hitting; rockets at any distance. */
     public static boolean beeMode = false;
 
-    // ---- 1.2.0: elytra-target style options (all default to the old 1.1.x behaviour) ----
-    /** Speed-limited turning instead of snapping straight onto the target. */
     public static boolean smoothRotation = false;
     public static final int MIN_ROT_SPEED = 5;
     public static final int MAX_ROT_SPEED = 180;
-    /** Max yaw / pitch change per tick (degrees) while smoothing is on. */
     public static int yawSpeed = 54;
     public static int pitchSpeed = 42;
-    /** 0 = no lead, 1 = hunter (distance based lead, original), 2 = fixed multiplier. */
     public static int predictMode = 1;
     public static final int PREDICT_MODES = 3;
     public static final double MIN_PREDICT = 0.5;
     public static final double MAX_PREDICT = 3.0;
-    /** Lead in ticks of target movement for predictMode 2. */
     public static double predictMultiplier = 1.9;
-    /** 0 = center of the body (original), 1 = eyes. */
     public static int aimPoint = 0;
-    /** Nudge upwards when the next tick would hit a block. */
     public static boolean safeMode = false;
     public static final int MIN_FAR = 10;
     public static final int MAX_FAR = 100;
-    /** Beyond this distance the "far" firework interval is used. */
     public static int farDistance = 50;
     public static int farInterval = 2;
 
-    // ---- Zenox: combat modules ----
-    /** Anchor Aura: glowstone shield + respawn anchor, "safe anchor". */
+    // ---- Anchor Aura ----
     public static boolean anchorEnabled = false;
-    /** Actions per second (1..20, 20 = every tick). */
     public static int anchorSpeed = 10;
-    /** Players closer than this (blocks) get targeted. */
     public static int anchorRange = 5;
-    /** Shield is 2 blocks high (feet + head) instead of 1. */
     public static boolean anchorDoubleShield = true;
+    public static boolean anchorNoShield = false;
     public static boolean anchorRotate = true;
 
-    /** Crystal Aura. */
+    // ---- Crystal Aura ----
     public static boolean crystalEnabled = false;
     public static int crystalBreakSpeed = 20;
-    public static int crystalPlaceSpeed = 10;
-    /** Placement range in blocks. */
+    public static int crystalPlaceSpeed = 20;
     public static int crystalRange = 4;
-    /** Only break / place when the estimated damage to the target is at least this much (half hearts). */
     public static int crystalMinDamage = 4;
-    /** Never break / place when the estimated damage to you is above this (half hearts). */
     public static int crystalMaxSelfDamage = 5;
-    /** Hit crystal: sword-hit the target first (knocks it up), then crystals. */
     public static boolean hitCrystal = false;
     public static boolean crystalRotate = true;
-    /** Crystal Aura places obsidian when there is no good base block. */
     public static boolean crystalObsidian = true;
+    /** Crystal Optimizer: removes ping delay by ignoring just-broken crystals client-side immediately. */
+    public static boolean crystalOptimizer = true;
+    public static boolean crystalPingSync = true;
 
-    /** Auto Inventory Totem. */
+    // ---- Totem ----
     public static boolean totemEnabled = false;
-    /** Ticks to wait after a pop before swapping (0 = same tick it is noticed). */
     public static int totemDelay = 0;
     public static boolean totemOnlyOnPop = true;
-
-    // ---- Zenox: movement / combat / render modules ----
     public static boolean invTotemEnabled = false;
     public static int invTotemDelay = 0;
     public static boolean invTotemOnlyOnPop = true;
+
+    // ---- Movement / Combat / Render ----
     public static boolean flightEnabled = false;
     public static int flightSpeed = 5;
     public static boolean flightAntiKick = true;
@@ -127,19 +112,94 @@ public final class HunterConfig {
     public static boolean espNames = true;
     public static int espRange = 120;
     public static boolean fullbrightEnabled = false;
-    /** Decorative client-side burst shown around the target when Kill Aura swings. */
     public static boolean hitParticlesEnabled = true;
     public static int hitParticleCount = 8;
 
-    /** Theme: accent hue (0..360), saturation (0..100), panel opacity in %, UI scale in %. */
-    public static int themeHue = 215;
-    public static int themeSat = 80;
-    public static int panelAlpha = 72;
+    // ---- 15 New Anarchy Modules ----
+    public static boolean surroundEnabled = false;
+    public static boolean surroundOnlyGround = true;
+    public static boolean surroundRotate = true;
+
+    public static boolean autoMineEnabled = false;
+    public static int autoMineRange = 5;
+    public static boolean autoMineRotate = true;
+
+    public static boolean autoArmorEnabled = false;
+    public static int autoArmorDelay = 2;
+
+    public static boolean criticalsEnabled = false;
+
+    public static boolean triggerBotEnabled = false;
+    public static int triggerBotRange = 4;
+    public static boolean triggerBotCooldown = true;
+
+    public static boolean autoGappleEnabled = false;
+    public static int autoGappleHealth = 12;
+
+    public static boolean autoXpEnabled = false;
+    public static int autoXpSpeed = 10;
+
+    public static boolean velocityEnabled = false;
+    public static int velocityHorizontal = 0;
+    public static int velocityVertical = 0;
+
+    public static boolean stepEnabled = false;
+    public static int stepHeight = 2;
+
+    public static boolean noFallEnabled = false;
+    public static boolean safeWalkEnabled = false;
+
+    public static boolean antiAfkEnabled = false;
+    public static int antiAfkInterval = 20;
+
+    public static boolean autoRespawnEnabled = false;
+
+    public static boolean holeEspEnabled = false;
+    public static int holeEspRange = 12;
+
+    public static boolean storageEspEnabled = false;
+    public static int storageEspRange = 64;
+
+    // ---- Base Finding Modules ----
+    public static boolean stashFinderEnabled = false;
+    public static int stashMinCount = 5;
+    public static int stashRange = 64;
+
+    public static boolean newChunksEnabled = false;
+    public static int newChunksRange = 64;
+
+    public static boolean spawnerEspEnabled = false;
+    public static int spawnerEspRange = 64;
+
+    public static boolean portalEspEnabled = false;
+    public static int portalEspRange = 64;
+
+    public static boolean baseRadarEnabled = false;
+    public static int baseRadarRange = 120;
+
+    public static boolean susChunkEnabled = false;
+    public static int susChunkRange = 64;
+    public static int susChunkMinBlocks = 4;
+
+    public static boolean chunkScannerEnabled = false;
+    public static int chunkScannerRange = 48;
+    public static int chunkScannerMode = 0;
+
+    public static boolean freecamEnabled = false;
+    public static int freecamSpeed = 8;
+
+    /** Theme: default neon magenta/pink like the 67 GUI screenshot. */
+    public static int themeHue = 328;
+    public static int themeSat = 78;
+    public static int panelAlpha = 88;
     public static int uiScale = 100;
 
     /** ClickGUI panel positions (-1 = default). */
     public static final int[] panelX = {-1, -1, -1, -1, -1, -1};
     public static final int[] panelY = {-1, -1, -1, -1, -1, -1};
+
+    /** Loaded module keybinds (module name -> GLFW keycode). */
+    public static final Map<String, Integer> moduleBinds = new HashMap<>();
 
     private HunterConfig() {}
 
@@ -174,45 +234,55 @@ public final class HunterConfig {
         } catch (IOException e) {
             return;
         }
-        enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
-        showMarker = Boolean.parseBoolean(p.getProperty("showMarker", "true"));
-        showPanel = Boolean.parseBoolean(p.getProperty("showPanel", "true"));
-        retreatFireworks = Boolean.parseBoolean(p.getProperty("retreatFireworks", "false"));
-        hotbarMode = Boolean.parseBoolean(p.getProperty("hotbarMode", "false"));
-        rgb = Boolean.parseBoolean(p.getProperty("rgb", "true"));
-        beeMode = Boolean.parseBoolean(p.getProperty("beeMode", "false"));
-        smoothRotation = Boolean.parseBoolean(p.getProperty("smoothRotation", "false"));
-        safeMode = Boolean.parseBoolean(p.getProperty("safeMode", "false"));
-        yawSpeed = clampInt(p.getProperty("yawSpeed", "54"), 54, MIN_ROT_SPEED, MAX_ROT_SPEED);
-        pitchSpeed = clampInt(p.getProperty("pitchSpeed", "42"), 42, MIN_ROT_SPEED, MAX_ROT_SPEED);
-        predictMode = clampInt(p.getProperty("predictMode", "1"), 1, 0, PREDICT_MODES - 1);
-        aimPoint = clampInt(p.getProperty("aimPoint", "0"), 0, 0, 1);
-        farDistance = clampInt(p.getProperty("farDistance", "50"), 50, MIN_FAR, MAX_FAR);
-        farInterval = clampInt(p.getProperty("farInterval", "2"), 2, MIN_INTERVAL, MAX_INTERVAL);
+        enabled = bool(p, "enabled", true);
+        menuKey = num(p, "menuKey", GLFW.GLFW_KEY_RIGHT_SHIFT, -1, 512);
+        toggleKey = num(p, "toggleKey", GLFW.GLFW_KEY_H, -1, 512);
+        showMarker = bool(p, "showMarker", true);
+        showPanel = bool(p, "showPanel", true);
+        retreatFireworks = bool(p, "retreatFireworks", false);
+        hotbarMode = bool(p, "hotbarMode", false);
+        rgb = bool(p, "rgb", false);
+        beeMode = bool(p, "beeMode", false);
+        smoothRotation = bool(p, "smoothRotation", false);
+        safeMode = bool(p, "safeMode", false);
+        yawSpeed = num(p, "yawSpeed", 54, MIN_ROT_SPEED, MAX_ROT_SPEED);
+        pitchSpeed = num(p, "pitchSpeed", 42, MIN_ROT_SPEED, MAX_ROT_SPEED);
+        predictMode = num(p, "predictMode", 1, 0, PREDICT_MODES - 1);
+        aimPoint = num(p, "aimPoint", 0, 0, 1);
+        farDistance = num(p, "farDistance", 50, MIN_FAR, MAX_FAR);
+        farInterval = num(p, "farInterval", 2, MIN_INTERVAL, MAX_INTERVAL);
+
         anchorEnabled = bool(p, "anchorEnabled", false);
         anchorSpeed = num(p, "anchorSpeed", 10, 1, 20);
         anchorRange = num(p, "anchorRange", 5, 2, 8);
         anchorDoubleShield = bool(p, "anchorDoubleShield", true);
+        anchorNoShield = bool(p, "anchorNoShield", false);
         anchorRotate = bool(p, "anchorRotate", true);
+
         crystalEnabled = bool(p, "crystalEnabled", false);
         crystalBreakSpeed = num(p, "crystalBreakSpeed", 20, 1, 20);
-        crystalPlaceSpeed = num(p, "crystalPlaceSpeed", 10, 1, 20);
+        crystalPlaceSpeed = num(p, "crystalPlaceSpeed", 20, 1, 20);
         crystalRange = num(p, "crystalRange", 4, 2, 5);
         crystalMinDamage = num(p, "crystalMinDamage", 4, 1, 30);
         crystalMaxSelfDamage = num(p, "crystalMaxSelfDamage", 5, 0, 20);
         hitCrystal = bool(p, "hitCrystal", false);
         crystalRotate = bool(p, "crystalRotate", true);
         crystalObsidian = bool(p, "crystalObsidian", true);
-        themeHue = num(p, "themeHue", 215, 0, 360);
-        themeSat = num(p, "themeSat", 80, 0, 100);
-        panelAlpha = num(p, "panelAlpha", 72, 30, 100);
+        crystalOptimizer = bool(p, "crystalOptimizer", true);
+        crystalPingSync = bool(p, "crystalPingSync", true);
+
+        themeHue = num(p, "themeHue", 328, 0, 360);
+        themeSat = num(p, "themeSat", 78, 0, 100);
+        panelAlpha = num(p, "panelAlpha", 88, 30, 100);
         uiScale = num(p, "uiScale", 100, 60, 160);
+
         totemEnabled = bool(p, "totemEnabled", false);
         totemDelay = num(p, "totemDelay", 0, 0, 10);
         totemOnlyOnPop = bool(p, "totemOnlyOnPop", true);
         invTotemEnabled = bool(p, "invTotemEnabled", false);
         invTotemDelay = num(p, "invTotemDelay", 0, 0, 10);
         invTotemOnlyOnPop = bool(p, "invTotemOnlyOnPop", true);
+
         flightEnabled = bool(p, "flightEnabled", false);
         flightSpeed = num(p, "flightSpeed", 5, 1, 20);
         flightAntiKick = bool(p, "flightAntiKick", true);
@@ -244,10 +314,71 @@ public final class HunterConfig {
         fullbrightEnabled = bool(p, "fullbrightEnabled", false);
         hitParticlesEnabled = bool(p, "hitParticlesEnabled", true);
         hitParticleCount = num(p, "hitParticleCount", 8, 2, 24);
+
+        surroundEnabled = bool(p, "surroundEnabled", false);
+        surroundOnlyGround = bool(p, "surroundOnlyGround", true);
+        surroundRotate = bool(p, "surroundRotate", true);
+        autoMineEnabled = bool(p, "autoMineEnabled", false);
+        autoMineRange = num(p, "autoMineRange", 5, 2, 6);
+        autoMineRotate = bool(p, "autoMineRotate", true);
+        autoArmorEnabled = bool(p, "autoArmorEnabled", false);
+        autoArmorDelay = num(p, "autoArmorDelay", 2, 0, 10);
+        criticalsEnabled = bool(p, "criticalsEnabled", false);
+        triggerBotEnabled = bool(p, "triggerBotEnabled", false);
+        triggerBotRange = num(p, "triggerBotRange", 4, 2, 6);
+        triggerBotCooldown = bool(p, "triggerBotCooldown", true);
+        autoGappleEnabled = bool(p, "autoGappleEnabled", false);
+        autoGappleHealth = num(p, "autoGappleHealth", 12, 2, 20);
+        autoXpEnabled = bool(p, "autoXpEnabled", false);
+        autoXpSpeed = num(p, "autoXpSpeed", 10, 1, 20);
+        velocityEnabled = bool(p, "velocityEnabled", false);
+        velocityHorizontal = num(p, "velocityHorizontal", 0, 0, 100);
+        velocityVertical = num(p, "velocityVertical", 0, 0, 100);
+        stepEnabled = bool(p, "stepEnabled", false);
+        stepHeight = num(p, "stepHeight", 2, 1, 3);
+        noFallEnabled = bool(p, "noFallEnabled", false);
+        safeWalkEnabled = bool(p, "safeWalkEnabled", false);
+        antiAfkEnabled = bool(p, "antiAfkEnabled", false);
+        antiAfkInterval = num(p, "antiAfkInterval", 20, 5, 60);
+        autoRespawnEnabled = bool(p, "autoRespawnEnabled", false);
+        holeEspEnabled = bool(p, "holeEspEnabled", false);
+        holeEspRange = num(p, "holeEspRange", 12, 4, 24);
+        storageEspEnabled = bool(p, "storageEspEnabled", false);
+        storageEspRange = num(p, "storageEspRange", 64, 16, 128);
+        stashFinderEnabled = bool(p, "stashFinderEnabled", false);
+        stashMinCount = num(p, "stashMinCount", 5, 2, 30);
+        stashRange = num(p, "stashRange", 64, 24, 96);
+        newChunksEnabled = bool(p, "newChunksEnabled", false);
+        newChunksRange = num(p, "newChunksRange", 64, 24, 96);
+        spawnerEspEnabled = bool(p, "spawnerEspEnabled", false);
+        spawnerEspRange = num(p, "spawnerEspRange", 64, 16, 96);
+        portalEspEnabled = bool(p, "portalEspEnabled", false);
+        portalEspRange = num(p, "portalEspRange", 64, 16, 96);
+        baseRadarEnabled = bool(p, "baseRadarEnabled", false);
+        baseRadarRange = num(p, "baseRadarRange", 120, 32, 160);
+        susChunkEnabled = bool(p, "susChunkEnabled", false);
+        susChunkRange = num(p, "susChunkRange", 64, 24, 96);
+        susChunkMinBlocks = num(p, "susChunkMinBlocks", 4, 2, 20);
+        chunkScannerEnabled = bool(p, "chunkScannerEnabled", false);
+        chunkScannerRange = num(p, "chunkScannerRange", 48, 16, 96);
+        chunkScannerMode = num(p, "chunkScannerMode", 0, 0, 2);
+        freecamEnabled = bool(p, "freecamEnabled", false);
+        freecamSpeed = num(p, "freecamSpeed", 8, 1, 25);
+
         for (int i = 0; i < panelX.length; i++) {
             panelX[i] = num(p, "guiX" + i, -1, -1, 5000);
             panelY[i] = num(p, "guiY" + i, -1, -1, 5000);
         }
+
+        moduleBinds.clear();
+        for (String key : p.stringPropertyNames()) {
+            if (key.startsWith("bind.")) {
+                String modName = key.substring(5);
+                moduleBinds.put(modName, clampInt(p.getProperty(key, "-1"), -1, -1, 512));
+            }
+        }
+        applyBindsToModules();
+
         try {
             predictMultiplier = Double.parseDouble(p.getProperty("predictMultiplier", "1.9").trim());
         } catch (NumberFormatException e) {
@@ -268,9 +399,18 @@ public final class HunterConfig {
         fireworkInterval = Math.max(MIN_INTERVAL, Math.min(MAX_INTERVAL, fireworkInterval));
     }
 
+    static void applyBindsToModules() {
+        for (Modules.Module m : Modules.ALL) {
+            Integer b = moduleBinds.get(m.name);
+            if (b != null) m.keybind = b;
+        }
+    }
+
     public static void save() {
         Properties p = new Properties();
         p.setProperty("enabled", Boolean.toString(enabled));
+        p.setProperty("menuKey", Integer.toString(menuKey));
+        p.setProperty("toggleKey", Integer.toString(toggleKey));
         p.setProperty("fireworkInterval", Integer.toString(fireworkInterval));
         p.setProperty("showMarker", Boolean.toString(showMarker));
         p.setProperty("showPanel", Boolean.toString(showPanel));
@@ -288,11 +428,14 @@ public final class HunterConfig {
         p.setProperty("aimPoint", Integer.toString(aimPoint));
         p.setProperty("farDistance", Integer.toString(farDistance));
         p.setProperty("farInterval", Integer.toString(farInterval));
+
         p.setProperty("anchorEnabled", Boolean.toString(anchorEnabled));
         p.setProperty("anchorSpeed", Integer.toString(anchorSpeed));
         p.setProperty("anchorRange", Integer.toString(anchorRange));
         p.setProperty("anchorDoubleShield", Boolean.toString(anchorDoubleShield));
+        p.setProperty("anchorNoShield", Boolean.toString(anchorNoShield));
         p.setProperty("anchorRotate", Boolean.toString(anchorRotate));
+
         p.setProperty("crystalEnabled", Boolean.toString(crystalEnabled));
         p.setProperty("crystalBreakSpeed", Integer.toString(crystalBreakSpeed));
         p.setProperty("crystalPlaceSpeed", Integer.toString(crystalPlaceSpeed));
@@ -302,16 +445,21 @@ public final class HunterConfig {
         p.setProperty("hitCrystal", Boolean.toString(hitCrystal));
         p.setProperty("crystalRotate", Boolean.toString(crystalRotate));
         p.setProperty("crystalObsidian", Boolean.toString(crystalObsidian));
+        p.setProperty("crystalOptimizer", Boolean.toString(crystalOptimizer));
+        p.setProperty("crystalPingSync", Boolean.toString(crystalPingSync));
+
         p.setProperty("themeHue", Integer.toString(themeHue));
         p.setProperty("themeSat", Integer.toString(themeSat));
         p.setProperty("panelAlpha", Integer.toString(panelAlpha));
         p.setProperty("uiScale", Integer.toString(uiScale));
+
         p.setProperty("totemEnabled", Boolean.toString(totemEnabled));
         p.setProperty("totemDelay", Integer.toString(totemDelay));
         p.setProperty("totemOnlyOnPop", Boolean.toString(totemOnlyOnPop));
         p.setProperty("invTotemEnabled", Boolean.toString(invTotemEnabled));
         p.setProperty("invTotemDelay", Integer.toString(invTotemDelay));
         p.setProperty("invTotemOnlyOnPop", Boolean.toString(invTotemOnlyOnPop));
+
         p.setProperty("flightEnabled", Boolean.toString(flightEnabled));
         p.setProperty("flightSpeed", Integer.toString(flightSpeed));
         p.setProperty("flightAntiKick", Boolean.toString(flightAntiKick));
@@ -343,13 +491,88 @@ public final class HunterConfig {
         p.setProperty("fullbrightEnabled", Boolean.toString(fullbrightEnabled));
         p.setProperty("hitParticlesEnabled", Boolean.toString(hitParticlesEnabled));
         p.setProperty("hitParticleCount", Integer.toString(hitParticleCount));
+
+        p.setProperty("surroundEnabled", Boolean.toString(surroundEnabled));
+        p.setProperty("surroundOnlyGround", Boolean.toString(surroundOnlyGround));
+        p.setProperty("surroundRotate", Boolean.toString(surroundRotate));
+        p.setProperty("autoMineEnabled", Boolean.toString(autoMineEnabled));
+        p.setProperty("autoMineRange", Integer.toString(autoMineRange));
+        p.setProperty("autoMineRotate", Boolean.toString(autoMineRotate));
+        p.setProperty("autoArmorEnabled", Boolean.toString(autoArmorEnabled));
+        p.setProperty("autoArmorDelay", Integer.toString(autoArmorDelay));
+        p.setProperty("criticalsEnabled", Boolean.toString(criticalsEnabled));
+        p.setProperty("triggerBotEnabled", Boolean.toString(triggerBotEnabled));
+        p.setProperty("triggerBotRange", Integer.toString(triggerBotRange));
+        p.setProperty("triggerBotCooldown", Boolean.toString(triggerBotCooldown));
+        p.setProperty("autoGappleEnabled", Boolean.toString(autoGappleEnabled));
+        p.setProperty("autoGappleHealth", Integer.toString(autoGappleHealth));
+        p.setProperty("autoXpEnabled", Boolean.toString(autoXpEnabled));
+        p.setProperty("autoXpSpeed", Integer.toString(autoXpSpeed));
+        p.setProperty("velocityEnabled", Boolean.toString(velocityEnabled));
+        p.setProperty("velocityHorizontal", Integer.toString(velocityHorizontal));
+        p.setProperty("velocityVertical", Integer.toString(velocityVertical));
+        p.setProperty("stepEnabled", Boolean.toString(stepEnabled));
+        p.setProperty("stepHeight", Integer.toString(stepHeight));
+        p.setProperty("noFallEnabled", Boolean.toString(noFallEnabled));
+        p.setProperty("safeWalkEnabled", Boolean.toString(safeWalkEnabled));
+        p.setProperty("antiAfkEnabled", Boolean.toString(antiAfkEnabled));
+        p.setProperty("antiAfkInterval", Integer.toString(antiAfkInterval));
+        p.setProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled));
+        p.setProperty("holeEspEnabled", Boolean.toString(holeEspEnabled));
+        p.setProperty("holeEspRange", Integer.toString(holeEspRange));
+        p.setProperty("storageEspEnabled", Boolean.toString(storageEspEnabled));
+        p.setProperty("storageEspRange", Integer.toString(storageEspRange));
+        p.setProperty("stashFinderEnabled", Boolean.toString(stashFinderEnabled));
+        p.setProperty("stashMinCount", Integer.toString(stashMinCount));
+        p.setProperty("stashRange", Integer.toString(stashRange));
+        p.setProperty("newChunksEnabled", Boolean.toString(newChunksEnabled));
+        p.setProperty("newChunksRange", Integer.toString(newChunksRange));
+        p.setProperty("spawnerEspEnabled", Boolean.toString(spawnerEspEnabled));
+        p.setProperty("spawnerEspRange", Integer.toString(spawnerEspRange));
+        p.setProperty("portalEspEnabled", Boolean.toString(portalEspEnabled));
+        p.setProperty("portalEspRange", Integer.toString(portalEspRange));
+        p.setProperty("baseRadarEnabled", Boolean.toString(baseRadarEnabled));
+        p.setProperty("baseRadarRange", Integer.toString(baseRadarRange));
+        p.setProperty("susChunkEnabled", Boolean.toString(susChunkEnabled));
+        p.setProperty("susChunkRange", Integer.toString(susChunkRange));
+        p.setProperty("susChunkMinBlocks", Integer.toString(susChunkMinBlocks));
+        p.setProperty("chunkScannerEnabled", Boolean.toString(chunkScannerEnabled));
+        p.setProperty("chunkScannerRange", Integer.toString(chunkScannerRange));
+        p.setProperty("chunkScannerMode", Integer.toString(chunkScannerMode));
+        p.setProperty("freecamEnabled", Boolean.toString(freecamEnabled));
+        p.setProperty("freecamSpeed", Integer.toString(freecamSpeed));
+
         for (int i = 0; i < panelX.length; i++) {
             p.setProperty("guiX" + i, Integer.toString(panelX[i]));
             p.setProperty("guiY" + i, Integer.toString(panelY[i]));
         }
+
+        for (Modules.Module m : Modules.ALL) {
+            if (m.keybind >= 0) {
+                p.setProperty("bind." + m.name, Integer.toString(m.keybind));
+                moduleBinds.put(m.name, m.keybind);
+            }
+        }
+
         try (Writer w = Files.newBufferedWriter(file())) {
             p.store(w, "Zenox Client");
         } catch (IOException ignored) {
         }
+    }
+
+    public static void resetDefaults() {
+        menuKey = GLFW.GLFW_KEY_RIGHT_SHIFT;
+        toggleKey = GLFW.GLFW_KEY_H;
+        themeHue = 328;
+        themeSat = 78;
+        panelAlpha = 88;
+        uiScale = 100;
+        rgb = false;
+        crystalOptimizer = true;
+        crystalPingSync = true;
+        anchorNoShield = false;
+        for (Modules.Module m : Modules.ALL) m.keybind = -1;
+        moduleBinds.clear();
+        save();
     }
 }

@@ -1,12 +1,11 @@
 package com.elytrahunter;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.class_243;
+import net.minecraft.class_310;
+import net.minecraft.class_327;
+import net.minecraft.class_332;
+import net.minecraft.class_3532;
+import net.minecraft.class_742;
 
 
 /** Neon HUD: always-visible side tab + Iron-Man style rotating square on the locked target. */
@@ -73,14 +72,17 @@ final class HunterHud {
         return ((int) (r * 255.0f + 0.5f) << 16) | ((int) (g * 255.0f + 0.5f) << 8) | (int) (b * 255.0f + 0.5f);
     }
 
-    static void render(DrawContext ctx, MinecraftClient mc) {
-        if (mc.player == null || mc.world == null || mc.options.hudHidden) return;
+    static void render(class_332 ctx, class_310 mc) {
+        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1690.field_1842) return;
         updateColors();
         ElytraHunterClient e = ElytraHunterClient.instance();
         if (e == null) return;
         if (HunterConfig.showPanel) drawSide(ctx, mc);
         if (HunterConfig.showMarker) drawMarker(ctx, mc, e);
         Esp.draw(ctx, mc);
+        AnarchyVisuals.draw(ctx, mc);
+        BaseFinder.draw(ctx, mc);
+        Freecam.drawHud(ctx, mc);
     }
 
     // ------------------------------------------------------------------ side tab
@@ -99,7 +101,7 @@ final class HunterHud {
     }
 
     /** HUD version: draws the side tab at real screen resolution. */
-    static void drawSide(DrawContext ctx, MinecraftClient mc) {
+    static void drawSide(class_332 ctx, class_310 mc) {
         Gfx.begin(ctx, mc);
         try {
             drawSideInner(ctx, mc, -1, -1, false);
@@ -113,8 +115,8 @@ final class HunterHud {
      * While the ClickGUI is open (interactive) every module is listed so it can be clicked on / off.
      * Expects Gfx.begin() to be active; mx / my are virtual pixels.
      */
-    static void drawSideInner(DrawContext ctx, MinecraftClient mc, int mx, int my, boolean interactive) {
-        TextRenderer tr = mc.textRenderer;
+    static void drawSideInner(class_332 ctx, class_310 mc, int mx, int my, boolean interactive) {
+        class_327 tr = mc.field_1772;
         ElytraHunterClient e = ElytraHunterClient.instance();
         int accent = NEON;
         int alpha = HunterConfig.panelAlpha * 255 / 100;
@@ -126,12 +128,12 @@ final class HunterHud {
         sideRows = mods;
 
         String title = "ZENOX CLIENT";
-        AbstractClientPlayerEntity t = e == null ? null : e.getTarget();
+        class_742 t = e == null ? null : e.getTarget();
         boolean hunting = HunterConfig.enabled && e != null && e.isActive() && t != null;
         String target = hunting
-                ? "Hedef: " + t.getName().getString() + "  " + (int) mc.player.distanceTo(t) + "m"
+                ? "Hedef: " + t.method_5477().getString() + "  " + (int) mc.field_1724.method_5739(t) + "m"
                 : "Hedef: yok";
-        String hint = "[R-Shift] men\u00fc   [H] a\u00e7/kapa";
+        String hint = "[" + Modules.keyName(HunterConfig.menuKey) + "] men\u00fc   [" + Modules.keyName(HunterConfig.toggleKey) + "] a\u00e7/kapa";
 
         int textW = Math.max(Gfx.width(tr, title, true), Math.max(Gfx.width(tr, target, false), Gfx.width(tr, hint, false)));
         for (Modules.Module m : mods) {
@@ -148,11 +150,11 @@ final class HunterHud {
 
         Gfx.rrect(ctx, x - 14, y - 1, w + 15, h + 2, 12, 0x14FFFFFF);
         Gfx.rrect(ctx, x - 14, y, w + 14, h, 11, Gfx.withAlpha(0x10141E, alpha));
-        ctx.fill(x + w - 2, y + 14, x + w, y + h - 14, accent);
+        ctx.method_25294(x + w - 2, y + 14, x + w, y + h - 14, accent);
 
         Gfx.text(ctx, tr, title, true, x + pad, Gfx.textY(y, headH), accent);
         int ty = y + headH;
-        ctx.fill(x + pad, ty - 4, x + w - pad, ty - 3, 0x22FFFFFF);
+        ctx.method_25294(x + pad, ty - 4, x + w - pad, ty - 3, 0x22FFFFFF);
 
         sideW = w;
         sideRow0Y = ty;
@@ -170,23 +172,23 @@ final class HunterHud {
             Gfx.text(ctx, tr, m.name, false, x + pad, Gfx.textY(ry, ROW), on ? 0xFFFFFFFF : 0xFF8A93A8);
         }
         ty += n * ROW + (n > 0 ? 8 : 0);
-        if (n > 0) ctx.fill(x + pad, ty - 5, x + w - pad, ty - 4, 0x22FFFFFF);
+        if (n > 0) ctx.method_25294(x + pad, ty - 5, x + w - pad, ty - 4, 0x22FFFFFF);
         Gfx.text(ctx, tr, target, false, x + pad, Gfx.textY(ty, ROW), hunting ? Gfx.lighten(accent, 40) : 0xFF8A93A8);
         ty += ROW;
         Gfx.text(ctx, tr, hint, false, x + pad, Gfx.textY(ty, ROW), 0xFF6F7890);
     }
 
     // ------------------------------------------------------------------ target marker
-    private static void drawMarker(DrawContext ctx, MinecraftClient mc, ElytraHunterClient e) {
-        AbstractClientPlayerEntity t = e.getTarget();
+    private static void drawMarker(class_332 ctx, class_310 mc, ElytraHunterClient e) {
+        class_742 t = e.getTarget();
         if (!HunterConfig.enabled || !e.isActive() || t == null) return;
         if (e.curTarget == null || e.prevTarget == null || e.curEye == null || e.prevEye == null) return;
 
         // interpolate between the last two ticks (same idea as vanilla partial ticks)
-        double a = MathHelper.clamp((System.nanoTime() - e.tickEndNanos) / 50_000_000.0, 0.0, 1.0);
-        Vec3d eye = lerp(e.prevEye, e.curEye, a);
-        Vec3d tp = lerp(e.prevTarget, e.curTarget, a);
-        float yaw = e.prevYaw + MathHelper.wrapDegrees(e.curYaw - e.prevYaw) * (float) a;
+        double a = class_3532.method_15350((System.nanoTime() - e.tickEndNanos) / 50_000_000.0, 0.0, 1.0);
+        class_243 eye = lerp(e.prevEye, e.curEye, a);
+        class_243 tp = lerp(e.prevTarget, e.curTarget, a);
+        float yaw = e.prevYaw + class_3532.method_15393(e.curYaw - e.prevYaw) * (float) a;
         float pitch = e.prevPitch + (e.curPitch - e.prevPitch) * (float) a;
 
         // camera basis (Minecraft: yaw 0 = +Z, pitch > 0 = looking down)
@@ -202,17 +204,17 @@ final class HunterHud {
         double uy = rz * fx - rx * fz;
         double uz = rx * fy;
 
-        double dx = tp.x - eye.x;
-        double dy = tp.y - eye.y;
-        double dz = tp.z - eye.z;
+        double dx = tp.field_1352 - eye.field_1352;
+        double dy = tp.field_1351 - eye.field_1351;
+        double dz = tp.field_1350 - eye.field_1350;
         double zc = dx * fx + dy * fy + dz * fz;
         if (zc < 0.5) return; // behind the camera / too close to project
         double xc = dx * rx + dz * rz;
         double yc = dx * ux + dy * uy + dz * uz;
 
-        int sw = mc.getWindow().getScaledWidth();
-        int sh = mc.getWindow().getScaledHeight();
-        double fov = mc.options.getFov().getValue();
+        int sw = mc.method_22683().method_4486();
+        int sh = mc.method_22683().method_4502();
+        double fov = mc.field_1690.method_41808().method_41753();
         double f = 1.0 / Math.tan(Math.toRadians(fov) / 2.0);
         double aspect = (double) sw / (double) sh;
 
@@ -220,8 +222,8 @@ final class HunterHud {
         double sy = sh / 2.0 - (yc / zc) * f * (sh / 2.0);
 
         // square size follows the target's on-screen height
-        double heightPx = (t.getHeight() / zc) * f * (sh / 2.0);
-        double r = MathHelper.clamp(heightPx * 0.62, 11.0, 55.0);
+        double heightPx = (t.method_17682() / zc) * f * (sh / 2.0);
+        double r = class_3532.method_15350(heightPx * 0.62, 11.0, 55.0);
 
         double ang = (System.currentTimeMillis() % 2400L) / 2400.0 * Math.PI * 2.0;
         double[] cx = new double[4];
@@ -243,44 +245,44 @@ final class HunterHud {
         // center dot
         int px = (int) Math.round(sx);
         int py = (int) Math.round(sy);
-        ctx.fill(px - 3, py - 3, px + 4, py + 4, GLOW);
-        ctx.fill(px - 1, py - 1, px + 2, py + 2, CORE);
+        ctx.method_25294(px - 3, py - 3, px + 4, py + 4, GLOW);
+        ctx.method_25294(px - 1, py - 1, px + 2, py + 2, CORE);
 
         // small label under the square
-        String label = t.getName().getString() + "  " + (int) mc.player.distanceTo(t) + "m";
-        int lw = mc.textRenderer.getWidth(Fx.t(label));
-        ctx.drawText(mc.textRenderer, Fx.t(label), px - lw / 2, (int) (sy + r + 5), NEON_SOFT, true);
+        String label = t.method_5477().getString() + "  " + (int) mc.field_1724.method_5739(t) + "m";
+        int lw = mc.field_1772.method_27525(Fx.t(label));
+        ctx.method_51439(mc.field_1772, Fx.t(label), px - lw / 2, (int) (sy + r + 5), NEON_SOFT, true);
     }
 
-    private static Vec3d lerp(Vec3d a, Vec3d b, double t) {
-        return new Vec3d(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    private static class_243 lerp(class_243 a, class_243 b, double t) {
+        return new class_243(a.field_1352 + (b.field_1352 - a.field_1352) * t, a.field_1351 + (b.field_1351 - a.field_1351) * t, a.field_1350 + (b.field_1350 - a.field_1350) * t);
     }
 
     /** Pixel line built from small fills; half = 0 -> 1px, half = 1 -> 3px wide. */
-    static void line(DrawContext ctx, double x1, double y1, double x2, double y2, int color, int half) {
+    static void line(class_332 ctx, double x1, double y1, double x2, double y2, int color, int half) {
         double dx = x2 - x1;
         double dy = y2 - y1;
         int n = (int) Math.max(1.0, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
         for (int i = 0; i <= n; i++) {
             int x = (int) Math.round(x1 + dx * i / n);
             int y = (int) Math.round(y1 + dy * i / n);
-            ctx.fill(x - half, y - half, x + half + 1, y + half + 1, color);
+            ctx.method_25294(x - half, y - half, x + half + 1, y + half + 1, color);
         }
     }
 
     /** Hollow neon rectangle (glow + core). */
-    static void frame(DrawContext ctx, int x1, int y1, int x2, int y2) {
-        ctx.fill(x1 - 2, y1 - 2, x2 + 2, y1 + 1, GLOW_FAINT);
-        ctx.fill(x1 - 2, y2 - 1, x2 + 2, y2 + 2, GLOW_FAINT);
-        ctx.fill(x1 - 2, y1 - 2, x1 + 1, y2 + 2, GLOW_FAINT);
-        ctx.fill(x2 - 1, y1 - 2, x2 + 2, y2 + 2, GLOW_FAINT);
-        ctx.fill(x1 - 1, y1 - 1, x2 + 1, y1 + 1, GLOW);
-        ctx.fill(x1 - 1, y2 - 1, x2 + 1, y2 + 1, GLOW);
-        ctx.fill(x1 - 1, y1 - 1, x1 + 1, y2 + 1, GLOW);
-        ctx.fill(x2 - 1, y1 - 1, x2 + 1, y2 + 1, GLOW);
-        ctx.fill(x1, y1, x2, y1 + 1, NEON);
-        ctx.fill(x1, y2 - 1, x2, y2, NEON);
-        ctx.fill(x1, y1, x1 + 1, y2, NEON);
-        ctx.fill(x2 - 1, y1, x2, y2, NEON);
+    static void frame(class_332 ctx, int x1, int y1, int x2, int y2) {
+        ctx.method_25294(x1 - 2, y1 - 2, x2 + 2, y1 + 1, GLOW_FAINT);
+        ctx.method_25294(x1 - 2, y2 - 1, x2 + 2, y2 + 2, GLOW_FAINT);
+        ctx.method_25294(x1 - 2, y1 - 2, x1 + 1, y2 + 2, GLOW_FAINT);
+        ctx.method_25294(x2 - 1, y1 - 2, x2 + 2, y2 + 2, GLOW_FAINT);
+        ctx.method_25294(x1 - 1, y1 - 1, x2 + 1, y1 + 1, GLOW);
+        ctx.method_25294(x1 - 1, y2 - 1, x2 + 1, y2 + 1, GLOW);
+        ctx.method_25294(x1 - 1, y1 - 1, x1 + 1, y2 + 1, GLOW);
+        ctx.method_25294(x2 - 1, y1 - 1, x2 + 1, y2 + 1, GLOW);
+        ctx.method_25294(x1, y1, x2, y1 + 1, NEON);
+        ctx.method_25294(x1, y2 - 1, x2, y2, NEON);
+        ctx.method_25294(x1, y1, x1 + 1, y2, NEON);
+        ctx.method_25294(x2 - 1, y1, x2, y2, NEON);
     }
 }
