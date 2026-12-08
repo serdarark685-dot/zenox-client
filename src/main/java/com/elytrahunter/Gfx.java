@@ -6,16 +6,13 @@ import net.minecraft.client.gui.DrawContext;
 
 /**
  * Resolution-independent 2D drawing for the ClickGUI and side tab.
- *
- * The vanilla GUI is drawn in "GUI pixels" that are 2-4 screen pixels big, which is what makes shapes and text look
- * blocky. Between begin() and end() the matrix is scaled back so that 1 unit = 1 "virtual pixel" of a 1080p screen
- * (k real pixels), so rounded corners and the TTF text are rasterised at the real screen resolution.
+ * Renders via Minecraft's DrawContext at 1080p virtual pixels so rounded rectangles and Outfit TTF text
+ * appear crisply on top of the 1.21.11 Screen blur.
  */
 final class Gfx {
 
     private Gfx() {}
 
-    /** Real pixels per virtual pixel: window height / 1080 times the user's UI scale. */
     static double k(MinecraftClient mc) {
         return Math.max(0.5, mc.getWindow().getFramebufferHeight() / 1080.0 * HunterConfig.uiScale / 100.0);
     }
@@ -38,7 +35,6 @@ final class Gfx {
         ctx.getMatrices().popMatrix();
     }
 
-    // ------------------------------------------------------------------ colours
     static int withAlpha(int rgb, int alpha) {
         return (Math.max(0, Math.min(255, alpha)) << 24) | (rgb & 0x00FFFFFF);
     }
@@ -58,11 +54,10 @@ final class Gfx {
         return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
-    // ------------------------------------------------------------------ shapes
-    /** Filled rounded rectangle with anti-aliased corners. */
     static void rrect(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-        if (r == 0 || (color >>> 24) == 0) {
+        if (r == 0) {
             ctx.fill(x, y, x + w, y + h, color);
             return;
         }
@@ -90,16 +85,38 @@ final class Gfx {
         }
     }
 
-    // ------------------------------------------------------------------ text
+    static void rrectBorder(DrawContext ctx, int x, int y, int w, int h, int r, int borderColor, int fillColor) {
+        rrect(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, borderColor);
+        rrect(ctx, x, y, w, h, r, fillColor);
+    }
+
     static void text(DrawContext ctx, TextRenderer tr, String s, boolean bold, int x, int y, int color) {
+        if (s == null || s.isEmpty()) return;
         ctx.drawText(tr, bold ? Fx.hb(s) : Fx.h(s), x, y, color, false);
     }
 
+    static void textCenter(DrawContext ctx, TextRenderer tr, String s, boolean bold, int cx, int cy, int color) {
+        if (s == null || s.isEmpty()) return;
+        int w = width(tr, s, bold);
+        ctx.drawText(tr, bold ? Fx.hb(s) : Fx.h(s), cx - w / 2, cy - 3, color, false);
+    }
+
     static int width(TextRenderer tr, String s, boolean bold) {
+        if (s == null || s.isEmpty()) return 0;
         return tr.getWidth(bold ? Fx.hb(s) : Fx.h(s));
     }
 
-    /** Y to pass to text() so the text sits in the vertical middle of a row (the font baseline is fixed at y + 7). */
+    static String trimToWidth(TextRenderer tr, String s, int maxW, boolean bold) {
+        if (s == null || s.isEmpty()) return "";
+        if (width(tr, s, bold) <= maxW) return s;
+        String ell = "..";
+        int hi = s.length();
+        while (hi > 0 && width(tr, s.substring(0, hi) + ell, bold) > maxW) {
+            hi--;
+        }
+        return hi <= 0 ? "" : s.substring(0, hi) + ell;
+    }
+
     static int textY(int rowTop, int rowH) {
         return rowTop + rowH / 2 - 2;
     }

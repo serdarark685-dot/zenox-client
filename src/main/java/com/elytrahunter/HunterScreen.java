@@ -5,10 +5,11 @@ import com.elytrahunter.Modules.Module;
 import com.elytrahunter.Modules.Setting;
 import com.elytrahunter.Modules.Slider;
 import com.elytrahunter.Modules.Switch;
-import net.minecraft.text.Text;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 67-style NanoVG ClickGUI:
+ * 67-style ClickGUI rendered via Gfx/DrawContext at 1080p virtual resolution:
  *  - Dark purple/charcoal rounded window with top navigation (MODULES, HUD, CONFIGS, SETTINGS)
  *  - Left category sidebar + 2-column module grid with search bar, keybind pills, settings drawer & toggle switches
  *  - Customizable client menu keybind + per-module keybinds
@@ -25,7 +26,7 @@ public class HunterScreen extends Screen {
 
     private static final int WIN_W = 880;
     private static final int WIN_H = 520;
-    private static final int TOP_H = 56;
+    private static final int TOP_H = 54;
     private static final int SIDE_W = 176;
     private static final int CARD_H = 54;
     private static final int CARD_GAP = 12;
@@ -50,14 +51,14 @@ public class HunterScreen extends Screen {
 
     private Module settingsModule = null;
     private Module bindingModule = null;
-    private int bindingSpecial = 0; // 0 = none, 1 = menuKey, 2 = toggleKey
+    private int bindingSpecial = 0;
 
     private Slider activeSlider;
-    private float sliderX;
-    private float sliderW;
+    private int sliderX;
+    private int sliderW;
     private boolean hueDrag;
-    private float hueX;
-    private float hueW;
+    private int hueX;
+    private int hueW;
     private int pendingUi;
     private String configStatus = "";
 
@@ -67,9 +68,11 @@ public class HunterScreen extends Screen {
     private boolean closeRequested;
 
     private final boolean[] keyWasDown = new boolean[512];
+    private final boolean[] searchKeyWas = new boolean[350];
 
     private int vw;
     private int vh;
+    private TextRenderer tr;
 
     private final Switch rainbowSwitch = new Switch("RGB (G\u00f6kku\u015fa\u011f\u0131)",
             () -> HunterConfig.rgb, () -> HunterConfig.rgb = !HunterConfig.rgb);
@@ -87,6 +90,7 @@ public class HunterScreen extends Screen {
     @Override
     protected void init() {
         MinecraftClient mc = MinecraftClient.getInstance();
+        tr = mc.textRenderer;
         pendingUi = HunterConfig.uiScale;
         vw = Gfx.virtualWidth(mc);
         vh = Gfx.virtualHeight(mc);
@@ -96,13 +100,13 @@ public class HunterScreen extends Screen {
         }
         winX = Math.max(4, Math.min(winX, Math.max(4, vw - WIN_W - 4)));
         winY = Math.max(4, Math.min(winY, Math.max(4, vh - WIN_H - 4)));
-        Nvg.init();
     }
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
         MinecraftClient mc = MinecraftClient.getInstance();
+        tr = mc.textRenderer;
         HunterHud.updateColors();
         vw = Gfx.virtualWidth(mc);
         vh = Gfx.virtualHeight(mc);
@@ -115,8 +119,8 @@ public class HunterScreen extends Screen {
         int[] wh = new int[1];
         GLFW.glfwGetWindowSize(win, ww, wh);
         double k = Gfx.k(mc);
-        float vmx = (float) (cx[0] * mc.getWindow().getFramebufferWidth() / Math.max(1, ww[0]) / k);
-        float vmy = (float) (cy[0] * mc.getWindow().getFramebufferHeight() / Math.max(1, wh[0]) / k);
+        int vmx = (int) (cx[0] * mc.getWindow().getFramebufferWidth() / Math.max(1, ww[0]) / k);
+        int vmy = (int) (cy[0] * mc.getWindow().getFramebufferHeight() / Math.max(1, wh[0]) / k);
 
         boolean left = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean right = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
@@ -152,78 +156,54 @@ public class HunterScreen extends Screen {
 
         if (draggingWin) {
             if (left) {
-                winX = Math.max(4, Math.min((int) vmx - dragDX, Math.max(4, vw - WIN_W - 4)));
-                winY = Math.max(4, Math.min((int) vmy - dragDY, Math.max(4, vh - WIN_H - 4)));
+                winX = Math.max(4, Math.min(vmx - dragDX, Math.max(4, vw - WIN_W - 4)));
+                winY = Math.max(4, Math.min(vmy - dragDY, Math.max(4, vh - WIN_H - 4)));
             } else {
                 draggingWin = false;
             }
         }
 
-        if (!Nvg.init()) {
-            drawFallbackText(ctx, mc);
-            return;
-        }
-
-        float fbW = mc.getWindow().getFramebufferWidth();
-        float fbH = mc.getWindow().getFramebufferHeight();
-        float ratio = (float) k;
-        Nvg.beginFrame(fbW / ratio, fbH / ratio, ratio);
-        try {
-            renderNvg(vmx, vmy, lEdge, rEdge);
-        } finally {
-            Nvg.endFrame();
-        }
-    }
-
-    private void drawFallbackText(DrawContext ctx, MinecraftClient mc) {
         Gfx.begin(ctx, mc);
         try {
-            Gfx.rrect(ctx, winX, winY, WIN_W, WIN_H, 14, 0xE6120E18);
-            Gfx.text(ctx, mc.textRenderer, "NanoVG yuklenemedi - LWJGL NanoVG eksik", true, winX + 30, winY + 30, 0xFFFF5588);
+            renderUi(ctx, vmx, vmy, lEdge, rEdge);
         } finally {
             Gfx.end(ctx);
         }
     }
 
-    private void renderNvg(float mx, float my, boolean lEdge, boolean rEdge) {
+    private void renderUi(DrawContext ctx, int mx, int my, boolean lEdge, boolean rEdge) {
         int accent = HunterHud.NEON;
-        int accentSoft = Gfx.withAlpha(accent, 42);
-        int accentBorder = Gfx.withAlpha(accent, 175);
-        int bgAlpha = HunterConfig.panelAlpha * 255 / 100;
-        int winBg = Gfx.withAlpha(0x130E1A, Math.max(210, bgAlpha));
+        int accentSoft = Gfx.withAlpha(accent, 45);
+        int accentBorder = Gfx.withAlpha(accent, 180);
+        int bgAlpha = Math.max(215, HunterConfig.panelAlpha * 255 / 100);
+        int winBg = Gfx.withAlpha(0x130E1A, bgAlpha);
 
-        // Window body & subtle glow border
-        Nvg.rrect(winX - 2, winY - 2, WIN_W + 4, WIN_H + 4, 16, Gfx.withAlpha(accent, 24));
-        Nvg.rrect(winX, winY, WIN_W, WIN_H, 14, winBg);
-        Nvg.rrectStroke(winX, winY, WIN_W, WIN_H, 14, 1.2f, 0x24FFFFFF);
-
-        // Faint watermark in bottom-right
-        Nvg.scissor(winX, winY, WIN_W, WIN_H);
-        Nvg.text("ZENOX", winX + WIN_W - 290, winY + WIN_H - 72, 92, true, 0x09FFFFFF);
-        Nvg.resetScissor();
+        // Window shadow/glow + main rounded body
+        Gfx.rrect(ctx, winX - 2, winY - 2, WIN_W + 4, WIN_H + 4, 16, Gfx.withAlpha(accent, 26));
+        Gfx.rrectBorder(ctx, winX, winY, WIN_W, WIN_H, 14, 0x2AFFFFFF, winBg);
 
         // Top bar
-        Nvg.rrect(winX, winY, WIN_W, TOP_H, 14, 0x441B1326);
-        Nvg.line(winX + 1, winY + TOP_H, winX + WIN_W - 1, winY + TOP_H, 1.0f, 0x1EFFFFFF);
+        Gfx.rrect(ctx, winX, winY, WIN_W, TOP_H, 14, 0x551B1326);
+        ctx.fill(winX + 1, winY + TOP_H - 1, winX + WIN_W - 1, winY + TOP_H, 0x22FFFFFF);
 
-        // Brand logo ("ZENOX")
-        Nvg.text("ZENOX", winX + 22, winY + TOP_H / 2f, 22, true, accent);
+        // Brand logo
+        Gfx.text(ctx, tr, "ZENOX", true, winX + 24, Gfx.textY(winY, TOP_H), accent);
 
-        // Top navigation tabs
-        float tabX = winX + 124;
+        // Top tabs
+        int tabX = winX + 124;
         for (int i = 0; i < TABS.length; i++) {
-            float tw = Nvg.textWidth(TABS[i], 13, true) + 26;
-            float tx = tabX;
-            float ty = winY + 12;
-            float th = TOP_H - 24;
+            int tw = Gfx.width(tr, TABS[i], true) + 28;
+            int tx = tabX;
+            int ty = winY + 12;
+            int th = TOP_H - 24;
             boolean active = tab == i;
             boolean hover = inRect(mx, my, tx, ty, tw, th);
             if (active || hover) {
-                Nvg.rrect(tx, ty, tw, th, 7, active ? 0x26FFFFFF : 0x14FFFFFF);
+                Gfx.rrect(ctx, tx, ty, tw, th, 7, active ? 0x28FFFFFF : 0x14FFFFFF);
             }
-            Nvg.textCenter(TABS[i], tx + tw / 2f, ty + th / 2f, 12.5f, true, active ? 0xFFFFFFFF : 0xFF9BA0B5);
+            Gfx.textCenter(ctx, tr, TABS[i], true, tx + tw / 2, ty + th / 2, active ? 0xFFFFFFFF : 0xFF9BA0B5);
             if (active) {
-                Nvg.rrect(tx + 8, winY + TOP_H - 3, tw - 16, 2.5f, 1.2f, accent);
+                Gfx.rrect(ctx, tx + 8, winY + TOP_H - 3, tw - 16, 2, 1, accent);
             }
             if (lEdge && hover) {
                 tab = i;
@@ -233,74 +213,66 @@ public class HunterScreen extends Screen {
             tabX += tw + 8;
         }
 
-        // Right side: NANOVG badge + Close button
-        float badgeW = 94;
-        float badgeX = winX + WIN_W - badgeW - 44;
-        float badgeY = winY + 14;
-        Nvg.rrect(badgeX, badgeY, badgeW, 28, 7, 0x33281E36);
-        Nvg.rrectStroke(badgeX, badgeY, badgeW, 28, 7, 1f, 0x22FFFFFF);
-        Nvg.textCenter("NANOVG", badgeX + badgeW / 2f, badgeY + 14, 11.5f, true, 0xFFD4D8E8);
+        // Right badge + Close button
+        int badgeW = 92;
+        int badgeX = winX + WIN_W - badgeW - 44;
+        int badgeY = winY + 14;
+        Gfx.rrectBorder(ctx, badgeX, badgeY, badgeW, 26, 7, 0x22FFFFFF, 0x44281E36);
+        Gfx.textCenter(ctx, tr, "ZENOX 1.3", true, badgeX + badgeW / 2, badgeY + 13, 0xFFD4D8E8);
 
-        float closeX = winX + WIN_W - 34;
-        float closeY = winY + 14;
-        boolean closeHover = inRect(mx, my, closeX, closeY, 24, 28);
-        if (closeHover) Nvg.rrect(closeX, closeY, 24, 28, 6, 0x33FF4466);
-        Nvg.textCenter("x", closeX + 12, closeY + 13.5f, 15, true, closeHover ? 0xFFFF6688 : 0xFF9BA0B5);
+        int closeX = winX + WIN_W - 34;
+        int closeY = winY + 14;
+        boolean closeHover = inRect(mx, my, closeX, closeY, 24, 26);
+        if (closeHover) Gfx.rrect(ctx, closeX, closeY, 24, 26, 6, 0x44FF4466);
+        Gfx.textCenter(ctx, tr, "x", true, closeX + 12, closeY + 13, closeHover ? 0xFFFF6688 : 0xFF9BA0B5);
         if (lEdge && closeHover) {
             closeRequested = true;
             return;
         }
 
-        // Drag window by empty top bar space
+        // Drag window by top bar empty area
         if (lEdge && inRect(mx, my, winX, winY, WIN_W, TOP_H)
-                && !closeHover && mx < badgeX && mx > tabX) {
+                && !closeHover && ((mx < badgeX && mx > tabX) || mx < winX + 116)) {
             draggingWin = true;
-            dragDX = (int) (mx - winX);
-            dragDY = (int) (my - winY);
-        } else if (lEdge && inRect(mx, my, winX, winY, 116, TOP_H)) {
-            draggingWin = true;
-            dragDX = (int) (mx - winX);
-            dragDY = (int) (my - winY);
+            dragDX = mx - winX;
+            dragDY = my - winY;
         }
 
         if (tab == 0) {
-            renderModulesTab(mx, my, lEdge, rEdge, accent, accentSoft, accentBorder);
+            renderModulesTab(ctx, mx, my, lEdge, rEdge, accent, accentSoft, accentBorder);
         } else if (tab == 1) {
-            renderHudTab(mx, my, lEdge, accent);
+            renderHudTab(ctx, mx, my, lEdge, accent);
         } else if (tab == 2) {
-            renderConfigsTab(mx, my, lEdge, accent);
+            renderConfigsTab(ctx, mx, my, lEdge, accent);
         } else {
-            renderSettingsTab(mx, my, lEdge, accent);
+            renderSettingsTab(ctx, mx, my, lEdge, accent);
         }
     }
 
     // ------------------------------------------------------------------ MODULES TAB
-    private void renderModulesTab(float mx, float my, boolean lEdge, boolean rEdge,
+    private void renderModulesTab(DrawContext ctx, int mx, int my, boolean lEdge, boolean rEdge,
                                   int accent, int accentSoft, int accentBorder) {
-        // Left sidebar
-        float sideX = winX;
-        float sideY = winY + TOP_H;
-        float sideH = WIN_H - TOP_H;
-        Nvg.rrect(sideX, sideY, SIDE_W, sideH, 0, 0x320C0912);
-        Nvg.line(sideX + SIDE_W, sideY, sideX + SIDE_W, sideY + sideH, 1f, 0x18FFFFFF);
+        int sideX = winX;
+        int sideY = winY + TOP_H;
+        int sideH = WIN_H - TOP_H;
+        ctx.fill(sideX + 1, sideY, sideX + SIDE_W, sideY + sideH - 1, 0x400C0912);
+        ctx.fill(sideX + SIDE_W, sideY, sideX + SIDE_W + 1, sideY + sideH - 1, 0x1EFFFFFF);
 
-        float cy = sideY + 16;
+        int cy = sideY + 16;
         for (int i = 0; i < Modules.CATEGORIES.length; i++) {
-            float bx = sideX + 14;
-            float bw = SIDE_W - 28;
-            float bh = 40;
+            int bx = sideX + 14;
+            int bw = SIDE_W - 28;
+            int bh = 38;
             boolean active = activeCat == i && settingsModule == null;
             boolean hover = inRect(mx, my, bx, cy, bw, bh);
             if (active) {
-                Nvg.rrectHGrad(bx, cy, bw, bh, 8, accentSoft, 0x10181222);
-                Nvg.rrectStroke(bx, cy, bw, bh, 8, 1.1f, accentBorder);
-                Nvg.rrect(bx, cy + 8, 3, bh - 16, 1.5f, accent);
+                Gfx.rrectBorder(ctx, bx, cy, bw, bh, 8, accentBorder, accentSoft);
+                Gfx.rrect(ctx, bx + 1, cy + 7, 3, bh - 14, 1, accent);
             } else if (hover) {
-                Nvg.rrect(bx, cy, bw, bh, 8, 0x14FFFFFF);
+                Gfx.rrect(ctx, bx, cy, bw, bh, 8, 0x16FFFFFF);
             }
-            // Category icon circle
-            Nvg.circle(bx + 18, cy + bh / 2f, 5f, active ? accent : 0x558A93A8);
-            Nvg.text(Modules.CATEGORIES[i], bx + 32, cy + bh / 2f, 12.5f, true, active ? 0xFFFFFFFF : 0xFF9EA4B8);
+            Gfx.rrect(ctx, bx + 12, cy + bh / 2 - 4, 8, 8, 4, active ? accent : 0x558A93A8);
+            Gfx.text(ctx, tr, Modules.CATEGORIES[i], true, bx + 28, Gfx.textY(cy, bh), active ? 0xFFFFFFFF : 0xFF9EA4B8);
 
             if (lEdge && hover) {
                 activeCat = i;
@@ -311,38 +283,35 @@ public class HunterScreen extends Screen {
         }
 
         // Bottom sidebar status pill
-        float stX = sideX + 14;
-        float stY = winY + WIN_H - 50;
-        float stW = SIDE_W - 28;
-        Nvg.rrect(stX, stY, stW, 34, 8, 0x331B1426);
-        Nvg.rrectStroke(stX, stY, stW, 34, 8, 1f, 0x1AFFFFFF);
-        Nvg.circle(stX + 14, stY + 17, 3.5f, 0xFF33EE88);
-        Nvg.text("ZENOX 1.3  OK", stX + 24, stY + 17, 11.5f, true, 0xFF9EA4B8);
+        int stX = sideX + 14;
+        int stY = winY + WIN_H - 46;
+        int stW = SIDE_W - 28;
+        Gfx.rrectBorder(ctx, stX, stY, stW, 32, 8, 0x1EFFFFFF, 0x441B1426);
+        Gfx.rrect(ctx, stX + 10, stY + 12, 7, 7, 3, 0xFF33EE88);
+        Gfx.text(ctx, tr, "ANARCHY OK", true, stX + 24, Gfx.textY(stY, 32), 0xFF9EA4B8);
 
         // Main area
-        float mainX = winX + SIDE_W + 18;
-        float mainY = winY + TOP_H + 14;
-        float mainW = WIN_W - SIDE_W - 36;
-        float mainH = WIN_H - TOP_H - 28;
+        int mainX = winX + SIDE_W + 18;
+        int mainY = winY + TOP_H + 14;
+        int mainW = WIN_W - SIDE_W - 36;
+        int mainH = WIN_H - TOP_H - 28;
 
         if (settingsModule != null) {
-            renderModuleSettingsDrawer(settingsModule, mainX, mainY, mainW, mainH, mx, my, lEdge, accent);
+            renderModuleSettingsDrawer(ctx, settingsModule, mainX, mainY, mainW, mainH, mx, my, lEdge, accent);
             return;
         }
 
         // Search bar
-        float sbW = 280;
-        float sbH = 30;
+        int sbW = 280;
+        int sbH = 28;
         boolean sbHover = inRect(mx, my, mainX, mainY, sbW, sbH);
-        Nvg.rrect(mainX, mainY, sbW, sbH, 8, 0x551B1426);
-        Nvg.rrectStroke(mainX, mainY, sbW, sbH, 8, 1f, searchFocused ? accentBorder : 0x22FFFFFF);
+        Gfx.rrectBorder(ctx, mainX, mainY, sbW, sbH, 8, searchFocused ? accentBorder : 0x24FFFFFF, 0x661B1426);
         String sbText = search.isEmpty() ? (searchFocused ? "|" : "Mod\u00fcl ara...") : (search + (searchFocused ? "|" : ""));
-        Nvg.text(sbText, mainX + 12, mainY + sbH / 2f, 12.5f, false, search.isEmpty() ? 0xFF7B8098 : 0xFFFFFFFF);
+        Gfx.text(ctx, tr, sbText, false, mainX + 12, Gfx.textY(mainY, sbH), search.isEmpty() ? 0xFF7B8098 : 0xFFFFFFFF);
         if (lEdge) {
             searchFocused = sbHover;
         }
 
-        // Filtered module list
         List<Module> list = new ArrayList<>();
         String q = search.trim().toLowerCase(Locale.ROOT);
         for (Module m : Modules.ALL) {
@@ -354,76 +323,72 @@ public class HunterScreen extends Screen {
             }
         }
 
-        // Module counter on top-right
         String countStr = list.size() + " MODULES";
-        float cw = Nvg.textWidth(countStr, 11.5f, true);
-        Nvg.text(countStr, mainX + mainW - cw, mainY + sbH / 2f, 11.5f, true, 0xFF8A90A6);
+        int cw = Gfx.width(tr, countStr, true);
+        Gfx.text(ctx, tr, countStr, true, mainX + mainW - cw, Gfx.textY(mainY, sbH), 0xFF8A90A6);
 
-        // 2-column grid
-        float gridY = mainY + sbH + 14;
-        float gridH = mainH - sbH - 14;
-        float colW = (mainW - CARD_GAP) / 2f;
+        int gridY = mainY + sbH + 12;
+        int gridH = mainH - sbH - 12;
+        int colW = (mainW - CARD_GAP) / 2;
         int rows = (list.size() + 1) / 2;
         int totalH = rows * (CARD_H + CARD_GAP);
-        maxScrollY = Math.max(0, totalH - (int) gridH);
+        maxScrollY = Math.max(0, totalH - gridH);
         scrollY = Math.max(0, Math.min(scrollY, maxScrollY));
 
-        Nvg.scissor(mainX - 2, gridY, mainW + 4, gridH);
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
             int col = i % 2;
             int row = i / 2;
-            float cx = mainX + col * (colW + CARD_GAP);
-            float cyCard = gridY + row * (CARD_H + CARD_GAP) - scrollY;
-            if (cyCard + CARD_H < gridY || cyCard > gridY + gridH) continue;
+            int cx = mainX + col * (colW + CARD_GAP);
+            int cyCard = gridY + row * (CARD_H + CARD_GAP) - scrollY;
+            if (cyCard < gridY || cyCard + CARD_H > gridY + gridH) continue;
 
             boolean on = m.on.getAsBoolean();
-            boolean cardHover = inRect(mx, my, cx, cyCard, colW, CARD_H) && inRect(mx, my, mainX, gridY, mainW, gridH);
+            boolean cardHover = inRect(mx, my, cx, cyCard, colW, CARD_H);
 
-            int cardBg = on ? 0xAA21162E : (cardHover ? 0xAA1D1628 : 0xAA171220);
-            int cardBorder = on ? accentBorder : (cardHover ? 0x33FFFFFF : 0x1CFFFFFF);
-            Nvg.rrect(cx, cyCard, colW, CARD_H, 9, cardBg);
-            Nvg.rrectStroke(cx, cyCard, colW, CARD_H, 9, 1f, cardBorder);
+            int cardBg = on ? 0xCC21162E : (cardHover ? 0xCC1D1628 : 0xCC171220);
+            int cardBorder = on ? accentBorder : (cardHover ? 0x36FFFFFF : 0x20FFFFFF);
+            Gfx.rrectBorder(ctx, cx, cyCard, colW, CARD_H, 9, cardBorder, cardBg);
             if (on) {
-                Nvg.rrect(cx + 1, cyCard + 10, 3, CARD_H - 20, 1.5f, accent);
+                Gfx.rrect(ctx, cx + 1, cyCard + 10, 3, CARD_H - 20, 1, accent);
             }
 
             // Switch pill on far right
-            float swW = 36;
-            float swH = 18;
-            float swX = cx + colW - swW - 12;
-            float swY = cyCard + (CARD_H - swH) / 2f;
-            Nvg.rrect(swX, swY, swW, swH, 9, on ? accent : 0x38FFFFFF);
-            Nvg.circle(on ? (swX + swW - 9) : (swX + 9), swY + swH / 2f, 6.5f, 0xFFFFFFFF);
+            int swW = 36;
+            int swH = 18;
+            int swX = cx + colW - swW - 12;
+            int swY = cyCard + (CARD_H - swH) / 2;
+            Gfx.rrect(ctx, swX, swY, swW, swH, 9, on ? accent : 0x38FFFFFF);
+            Gfx.rrect(ctx, on ? (swX + swW - 16) : (swX + 2), swY + 2, 14, 14, 7, 0xFFFFFFFF);
 
-            // Settings button (left of switch)
-            float setX = swX - 24;
-            float setY = cyCard + (CARD_H - 20) / 2f;
+            // Settings button
+            int setX = swX - 24;
+            int setY = cyCard + (CARD_H - 20) / 2;
             boolean hasSet = !m.settings.isEmpty();
             boolean setHover = hasSet && inRect(mx, my, setX, setY, 20, 20);
             if (hasSet) {
-                Nvg.rrect(setX, setY, 20, 20, 5, setHover ? 0x33FFFFFF : 0x18FFFFFF);
-                Nvg.textCenter("...", setX + 10, setY + 8.5f, 12, true, setHover ? 0xFFFFFFFF : 0xFFA5AAC0);
+                Gfx.rrect(ctx, setX, setY, 20, 20, 5, setHover ? 0x33FFFFFF : 0x1AFFFFFF);
+                Gfx.textCenter(ctx, tr, "...", true, setX + 10, setY + 9, setHover ? 0xFFFFFFFF : 0xFFA5AAC0);
             }
 
-            // Keybind badge (left of settings)
+            // Keybind badge
             String keyLabel = bindingModule == m ? "[...]" : "[" + Modules.keyName(m.keybind) + "]";
-            float kbW = Math.max(38, Nvg.textWidth(keyLabel, 10f, true) + 10);
-            float kbX = (hasSet ? setX : swX) - kbW - 6;
-            float kbY = cyCard + (CARD_H - 18) / 2f;
+            int kbW = Math.max(42, Gfx.width(tr, keyLabel, true) + 12);
+            int kbX = (hasSet ? setX : swX) - kbW - 6;
+            int kbY = cyCard + (CARD_H - 18) / 2;
             boolean kbHover = inRect(mx, my, kbX, kbY, kbW, 18);
-            Nvg.rrect(kbX, kbY, kbW, 18, 4, bindingModule == m ? accentSoft : (kbHover ? 0x28FFFFFF : 0x16FFFFFF));
-            Nvg.rrectStroke(kbX, kbY, kbW, 18, 4, 0.8f, bindingModule == m ? accent : 0x22FFFFFF);
-            Nvg.textCenter(keyLabel, kbX + kbW / 2f, kbY + 9, 10f, true, bindingModule == m ? accent : 0xFFB0B6CA);
+            Gfx.rrectBorder(ctx, kbX, kbY, kbW, 18, 4,
+                    bindingModule == m ? accent : 0x22FFFFFF,
+                    bindingModule == m ? accentSoft : (kbHover ? 0x28FFFFFF : 0x16FFFFFF));
+            Gfx.textCenter(ctx, tr, keyLabel, true, kbX + kbW / 2, kbY + 9, bindingModule == m ? accent : 0xFFB0B6CA);
 
             // Title & description
-            float textMaxW = kbX - (cx + 14) - 8;
-            String title = Nvg.trimToWidth(m.name.toUpperCase(Locale.ROOT), textMaxW, 13f, true);
-            String desc = Nvg.trimToWidth(m.description, textMaxW, 10.5f, false);
-            Nvg.text(title, cx + 14, cyCard + 19, 13f, true, on ? 0xFFFFFFFF : 0xFFE2E5F2);
-            Nvg.text(desc, cx + 14, cyCard + 37, 10.5f, false, 0xFF7D839B);
+            int textMaxW = kbX - (cx + 14) - 8;
+            String title = Gfx.trimToWidth(tr, m.name.toUpperCase(Locale.ROOT), textMaxW, true);
+            String desc = Gfx.trimToWidth(tr, m.description, textMaxW, false);
+            Gfx.text(ctx, tr, title, true, cx + 14, cyCard + 12, on ? 0xFFFFFFFF : 0xFFE2E5F2);
+            Gfx.text(ctx, tr, desc, false, cx + 14, cyCard + 30, 0xFF7D839B);
 
-            // Interactions
             if (cardHover && lEdge) {
                 if (kbHover) {
                     bindingModule = (bindingModule == m) ? null : m;
@@ -441,58 +406,53 @@ public class HunterScreen extends Screen {
                 searchFocused = false;
             }
         }
-        Nvg.resetScissor();
 
         if (maxScrollY > 0) {
-            float barH = Math.max(24, gridH * gridH / (totalH + 1f));
-            float barY = gridY + (gridH - barH) * (scrollY / (float) maxScrollY);
-            Nvg.rrect(mainX + mainW + 4, barY, 3, barH, 1.5f, 0x44FFFFFF);
+            int barH = Math.max(24, gridH * gridH / (totalH + 1));
+            int barY = gridY + (int) ((gridH - barH) * (scrollY / (double) maxScrollY));
+            Gfx.rrect(ctx, mainX + mainW + 4, barY, 3, barH, 1, 0x44FFFFFF);
         }
     }
 
     // ------------------------------------------------------------------ MODULE SETTINGS DRAWER
-    private void renderModuleSettingsDrawer(Module m, float x, float y, float w, float h,
-                                            float mx, float my, boolean lEdge, int accent) {
-        // Header with Back button
-        float backW = 72;
+    private void renderModuleSettingsDrawer(DrawContext ctx, Module m, int x, int y, int w, int h,
+                                            int mx, int my, boolean lEdge, int accent) {
+        int backW = 72;
         boolean backHover = inRect(mx, my, x, y, backW, 28);
-        Nvg.rrect(x, y, backW, 28, 7, backHover ? 0x28FFFFFF : 0x18FFFFFF);
-        Nvg.textCenter("< GER\u0130", x + backW / 2f, y + 14, 11.5f, true, 0xFFFFFFFF);
+        Gfx.rrect(ctx, x, y, backW, 28, 7, backHover ? 0x28FFFFFF : 0x18FFFFFF);
+        Gfx.textCenter(ctx, tr, "< GER\u0130", true, x + backW / 2, y + 14, 0xFFFFFFFF);
         if (lEdge && backHover) {
             settingsModule = null;
             return;
         }
 
-        Nvg.text(m.name.toUpperCase(Locale.ROOT), x + backW + 14, y + 14, 15, true, 0xFFFFFFFF);
+        Gfx.text(ctx, tr, m.name.toUpperCase(Locale.ROOT), true, x + backW + 14, Gfx.textY(y, 28), 0xFFFFFFFF);
 
-        // Toggle on top right
         boolean on = m.on.getAsBoolean();
-        float swX = x + w - 42;
-        float swY = y + 5;
+        int swX = x + w - 42;
+        int swY = y + 5;
         boolean swHover = inRect(mx, my, swX, swY, 38, 18);
-        Nvg.rrect(swX, swY, 38, 18, 9, on ? accent : 0x38FFFFFF);
-        Nvg.circle(on ? (swX + 29) : (swX + 9), swY + 9, 6.5f, 0xFFFFFFFF);
+        Gfx.rrect(ctx, swX, swY, 38, 18, 9, on ? accent : 0x38FFFFFF);
+        Gfx.rrect(ctx, on ? (swX + 22) : (swX + 2), swY + 2, 14, 14, 7, 0xFFFFFFFF);
         if (lEdge && swHover) {
             m.toggle.run();
             HunterConfig.save();
         }
 
-        float yy = y + 42;
-        Nvg.rrect(x, yy, w, h - 42, 10, 0x66161120);
-        Nvg.rrectStroke(x, yy, w, h - 42, 10, 1f, 0x1EFFFFFF);
+        int yy = y + 40;
+        Gfx.rrectBorder(ctx, x, yy, w, h - 40, 10, 0x1EFFFFFF, 0x88161120);
 
-        float rowX = x + 16;
-        float rowW = w - 32;
-        float rowY = yy + 14;
+        int rowX = x + 16;
+        int rowW = w - 32;
+        int rowY = yy + 14;
 
-        // Keybind row inside settings
         boolean kbHover = inRect(mx, my, rowX, rowY, rowW, 32);
-        Nvg.rrect(rowX, rowY, rowW, 32, 7, kbHover ? 0x18FFFFFF : 0x10FFFFFF);
-        Nvg.text("Mod\u00fcl Tu\u015fu (Keybind)", rowX + 12, rowY + 16, 12.5f, false, 0xFFDDE2F0);
+        Gfx.rrect(ctx, rowX, rowY, rowW, 32, 7, kbHover ? 0x18FFFFFF : 0x10FFFFFF);
+        Gfx.text(ctx, tr, "Mod\u00fcl Tu\u015fu (Keybind)", false, rowX + 12, Gfx.textY(rowY, 32), 0xFFDDE2F0);
         String kStr = bindingModule == m ? "Tu\u015fa bas\u0131n (ESC = sil)" : Modules.keyName(m.keybind);
-        float kw = Nvg.textWidth(kStr, 12f, true) + 18;
-        Nvg.rrect(rowX + rowW - kw - 8, rowY + 5, kw, 22, 5, bindingModule == m ? Gfx.withAlpha(accent, 70) : 0x22FFFFFF);
-        Nvg.textCenter(kStr, rowX + rowW - kw / 2f - 8, rowY + 16, 11.5f, true, bindingModule == m ? accent : 0xFFFFFFFF);
+        int kw = Gfx.width(tr, kStr, true) + 18;
+        Gfx.rrect(ctx, rowX + rowW - kw - 8, rowY + 5, kw, 22, 5, bindingModule == m ? Gfx.withAlpha(accent, 70) : 0x22FFFFFF);
+        Gfx.textCenter(ctx, tr, kStr, true, rowX + rowW - kw / 2 - 8, rowY + 16, bindingModule == m ? accent : 0xFFFFFFFF);
         if (lEdge && kbHover) {
             bindingModule = (bindingModule == m) ? null : m;
             bindingSpecial = 0;
@@ -501,21 +461,21 @@ public class HunterScreen extends Screen {
 
         for (Setting s : m.settings) {
             if (rowY + 38 > yy + h - 46) break;
-            rowY = drawNvgSetting(s, rowX, rowY, rowW, mx, my, lEdge, accent);
+            rowY = drawSettingRow(ctx, s, rowX, rowY, rowW, mx, my, lEdge, accent);
         }
     }
 
-    private float drawNvgSetting(Setting s, float x, float y, float w, float mx, float my, boolean lEdge, int accent) {
+    private int drawSettingRow(DrawContext ctx, Setting s, int x, int y, int w, int mx, int my, boolean lEdge, int accent) {
         if (s instanceof Switch) {
             Switch sw = (Switch) s;
             boolean on = sw.get.getAsBoolean();
             boolean hover = inRect(mx, my, x, y, w, 32);
-            Nvg.rrect(x, y, w, 32, 7, hover ? 0x18FFFFFF : 0x0CFFFFFF);
-            Nvg.text(s.name, x + 12, y + 16, 12.5f, false, on ? 0xFFFFFFFF : 0xFFB8BED4);
-            float px = x + w - 46;
-            float py = y + 7;
-            Nvg.rrect(px, py, 34, 18, 9, on ? accent : 0x38FFFFFF);
-            Nvg.circle(on ? px + 25 : px + 9, py + 9, 6.5f, 0xFFFFFFFF);
+            Gfx.rrect(ctx, x, y, w, 32, 7, hover ? 0x18FFFFFF : 0x0CFFFFFF);
+            Gfx.text(ctx, tr, s.name, false, x + 12, Gfx.textY(y, 32), on ? 0xFFFFFFFF : 0xFFB8BED4);
+            int px = x + w - 46;
+            int py = y + 7;
+            Gfx.rrect(ctx, px, py, 34, 18, 9, on ? accent : 0x38FFFFFF);
+            Gfx.rrect(ctx, on ? px + 18 : px + 2, py + 2, 14, 14, 7, 0xFFFFFFFF);
             if (hover && lEdge) {
                 sw.flip.run();
                 HunterConfig.save();
@@ -524,11 +484,11 @@ public class HunterScreen extends Screen {
         } else if (s instanceof Cycle) {
             Cycle cy = (Cycle) s;
             boolean hover = inRect(mx, my, x, y, w, 32);
-            Nvg.rrect(x, y, w, 32, 7, hover ? 0x18FFFFFF : 0x0CFFFFFF);
-            Nvg.text(s.name, x + 12, y + 16, 12.5f, false, 0xFFB8BED4);
+            Gfx.rrect(ctx, x, y, w, 32, 7, hover ? 0x18FFFFFF : 0x0CFFFFFF);
+            Gfx.text(ctx, tr, s.name, false, x + 12, Gfx.textY(y, 32), 0xFFB8BED4);
             String val = cy.text.get();
-            float vwVal = Nvg.textWidth(val, 12, true);
-            Nvg.text(val, x + w - 12 - vwVal, y + 16, 12, true, Gfx.lighten(accent, 40));
+            int vwVal = Gfx.width(tr, val, true);
+            Gfx.text(ctx, tr, val, true, x + w - 12 - vwVal, Gfx.textY(y, 32), Gfx.lighten(accent, 40));
             if (hover && lEdge) {
                 cy.next.run();
                 HunterConfig.save();
@@ -537,19 +497,19 @@ public class HunterScreen extends Screen {
         } else if (s instanceof Slider) {
             Slider sl = (Slider) s;
             boolean hover = inRect(mx, my, x, y, w, 40);
-            Nvg.rrect(x, y, w, 40, 7, hover ? 0x14FFFFFF : 0x0CFFFFFF);
-            Nvg.text(s.name, x + 12, y + 13, 12, false, 0xFFD0D5E6);
+            Gfx.rrect(ctx, x, y, w, 40, 7, hover ? 0x14FFFFFF : 0x0CFFFFFF);
+            Gfx.text(ctx, tr, s.name, false, x + 12, y + 7, 0xFFD0D5E6);
             String val = sl.text.apply(sl.get.getAsInt());
-            float vwVal = Nvg.textWidth(val, 12, true);
-            Nvg.text(val, x + w - 12 - vwVal, y + 13, 12, true, Gfx.lighten(accent, 40));
+            int vwVal = Gfx.width(tr, val, true);
+            Gfx.text(ctx, tr, val, true, x + w - 12 - vwVal, y + 7, Gfx.lighten(accent, 40));
 
-            float tx = x + 12;
-            float tw = w - 24;
-            float ty = y + 29;
-            Nvg.rrect(tx, ty, tw, 4, 2, 0x2EFFFFFF);
-            float fw = (float) (sl.fraction() * tw);
-            if (fw > 0) Nvg.rrect(tx, ty, Math.max(4, fw), 4, 2, accent);
-            Nvg.circle(tx + fw, ty + 2, (activeSlider == sl || hover) ? 6f : 5f, 0xFFFFFFFF);
+            int tx = x + 12;
+            int tw = w - 24;
+            int ty = y + 27;
+            Gfx.rrect(ctx, tx, ty, tw, 4, 2, 0x2EFFFFFF);
+            int fw = (int) Math.round(sl.fraction() * tw);
+            if (fw > 0) Gfx.rrect(ctx, tx, ty, Math.max(4, fw), 4, 2, accent);
+            Gfx.rrect(ctx, tx + fw - 5, ty - 3, 10, 10, 5, 0xFFFFFFFF);
             if (hover && lEdge) {
                 activeSlider = sl;
                 sliderX = tx;
@@ -562,32 +522,31 @@ public class HunterScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ HUD TAB
-    private void renderHudTab(float mx, float my, boolean lEdge, int accent) {
-        float x = winX + 24;
-        float y = winY + TOP_H + 22;
-        float w = WIN_W - 48;
-        Nvg.text("HUD & ARAY\u00dcZ ELEMANLARI", x, y + 10, 14, true, 0xFFFFFFFF);
-        y += 28;
-        y = drawNvgSetting(new Switch("Yan sekme (Aktif mod\u00fcl listesi)", () -> HunterConfig.showPanel, () -> HunterConfig.showPanel = !HunterConfig.showPanel), x, y, w, mx, my, lEdge, accent);
-        y = drawNvgSetting(new Switch("Hedef i\u015fareti (Target Marker)", () -> HunterConfig.showMarker, () -> HunterConfig.showMarker = !HunterConfig.showMarker), x, y, w, mx, my, lEdge, accent);
-        y = drawNvgSetting(new Switch("Vuru\u015f Par\u00e7ac\u0131klar\u0131", () -> HunterConfig.hitParticlesEnabled, () -> HunterConfig.hitParticlesEnabled = !HunterConfig.hitParticlesEnabled), x, y, w, mx, my, lEdge, accent);
-        drawNvgSetting(rainbowSwitch, x, y, w, mx, my, lEdge, accent);
+    private void renderHudTab(DrawContext ctx, int mx, int my, boolean lEdge, int accent) {
+        int x = winX + 24;
+        int y = winY + TOP_H + 22;
+        int w = WIN_W - 48;
+        Gfx.text(ctx, tr, "HUD & ARAY\u00dcZ ELEMANLARI", true, x, y, 0xFFFFFFFF);
+        y += 24;
+        y = drawSettingRow(ctx, new Switch("Yan sekme (Aktif mod\u00fcl listesi)", () -> HunterConfig.showPanel, () -> HunterConfig.showPanel = !HunterConfig.showPanel), x, y, w, mx, my, lEdge, accent);
+        y = drawSettingRow(ctx, new Switch("Hedef i\u015fareti (Target Marker)", () -> HunterConfig.showMarker, () -> HunterConfig.showMarker = !HunterConfig.showMarker), x, y, w, mx, my, lEdge, accent);
+        y = drawSettingRow(ctx, new Switch("Vuru\u015f Par\u00e7ac\u0131klar\u0131", () -> HunterConfig.hitParticlesEnabled, () -> HunterConfig.hitParticlesEnabled = !HunterConfig.hitParticlesEnabled), x, y, w, mx, my, lEdge, accent);
+        drawSettingRow(ctx, rainbowSwitch, x, y, w, mx, my, lEdge, accent);
     }
 
     // ------------------------------------------------------------------ CONFIGS TAB
-    private void renderConfigsTab(float mx, float my, boolean lEdge, int accent) {
-        float x = winX + 24;
-        float y = winY + TOP_H + 22;
-        float w = WIN_W - 48;
-        Nvg.text("PROF\u0130L & AYAR Y\u00d6NET\u0130M\u0130", x, y + 10, 14, true, 0xFFFFFFFF);
-        y += 32;
+    private void renderConfigsTab(DrawContext ctx, int mx, int my, boolean lEdge, int accent) {
+        int x = winX + 24;
+        int y = winY + TOP_H + 22;
+        int w = WIN_W - 48;
+        Gfx.text(ctx, tr, "PROF\u0130L & AYAR Y\u00d6NET\u0130M\u0130", true, x, y, 0xFFFFFFFF);
+        y += 28;
 
         String[] labels = {"Ayarlar\u0131 Kaydet (Save)", "Ayarlar\u0131 Y\u00fckle (Reload)", "Varsay\u0131lana S\u0131f\u0131rla (Reset)"};
         for (int i = 0; i < labels.length; i++) {
-            boolean hover = inRect(mx, my, x, y, w, 42);
-            Nvg.rrect(x, y, w, 42, 8, hover ? 0x22FFFFFF : 0x12FFFFFF);
-            Nvg.rrectStroke(x, y, w, 42, 8, 1f, hover ? Gfx.withAlpha(accent, 140) : 0x1AFFFFFF);
-            Nvg.text(labels[i], x + 16, y + 21, 13, true, 0xFFFFFFFF);
+            boolean hover = inRect(mx, my, x, y, w, 40);
+            Gfx.rrectBorder(ctx, x, y, w, 40, 8, hover ? Gfx.withAlpha(accent, 140) : 0x1AFFFFFF, hover ? 0x22FFFFFF : 0x12FFFFFF);
+            Gfx.text(ctx, tr, labels[i], true, x + 16, Gfx.textY(y, 40), 0xFFFFFFFF);
             if (hover && lEdge) {
                 if (i == 0) {
                     HunterConfig.save();
@@ -600,55 +559,51 @@ public class HunterScreen extends Screen {
                     configStatus = "Varsay\u0131lan ayarlar y\u00fcklendi.";
                 }
             }
-            y += 52;
+            y += 50;
         }
         if (!configStatus.isEmpty()) {
-            Nvg.text(configStatus, x, y + 12, 12.5f, true, accent);
+            Gfx.text(ctx, tr, configStatus, true, x, y + 6, accent);
         }
     }
 
     // ------------------------------------------------------------------ SETTINGS TAB
-    private void renderSettingsTab(float mx, float my, boolean lEdge, int accent) {
-        float x = winX + 24;
-        float y = winY + TOP_H + 20;
-        float w = WIN_W - 48;
+    private void renderSettingsTab(DrawContext ctx, int mx, int my, boolean lEdge, int accent) {
+        int x = winX + 24;
+        int y = winY + TOP_H + 20;
+        int w = WIN_W - 48;
 
-        Nvg.text("TU\u015e ATAMALARI & TEMA", x, y + 10, 14, true, 0xFFFFFFFF);
-        y += 28;
+        Gfx.text(ctx, tr, "TU\u015e ATAMALARI & TEMA", true, x, y, 0xFFFFFFFF);
+        y += 24;
 
-        // Menu keybind button
-        y = drawSpecialBindRow("Men\u00fc A\u00e7\u0131lma Tu\u015fu (ClickGUI)", HunterConfig.menuKey, 1, x, y, w, mx, my, lEdge, accent);
-        y = drawSpecialBindRow("Elytra Hunter A\u00e7/Kapa Tu\u015fu", HunterConfig.toggleKey, 2, x, y, w, mx, my, lEdge, accent);
+        y = drawSpecialBindRow(ctx, "Men\u00fc A\u00e7\u0131lma Tu\u015fu (ClickGUI)", HunterConfig.menuKey, 1, x, y, w, mx, my, lEdge, accent);
+        y = drawSpecialBindRow(ctx, "Elytra Hunter A\u00e7/Kapa Tu\u015fu", HunterConfig.toggleKey, 2, x, y, w, mx, my, lEdge, accent);
 
         y += 6;
-        Nvg.text("Tema Rengi", x + 4, y + 10, 12, false, 0xFFB8BED4);
-        y += 22;
+        Gfx.text(ctx, tr, "Tema Rengi", false, x + 4, y, 0xFFB8BED4);
+        y += 18;
 
         hueX = x + 4;
         hueW = w - 8;
-        int segs = 48;
-        float swSeg = hueW / segs;
-        for (int i = 0; i < segs; i++) {
-            int c = 0xFF000000 | HunterHud.hsv(i / (float) segs, Math.max(0.35f, HunterConfig.themeSat / 100f), 1.0f);
-            Nvg.rrect(hueX + i * swSeg, y, swSeg + 1, 16, 2, c);
+        for (int i = 0; i < hueW; i += 4) {
+            int c = 0xFF000000 | HunterHud.hsv(i / (float) hueW, Math.max(0.35f, HunterConfig.themeSat / 100f), 1.0f);
+            ctx.fill(hueX + i, y, Math.min(hueX + hueW, hueX + i + 4), y + 16, c);
         }
         if (!HunterConfig.rgb) {
-            float mxp = hueX + (HunterConfig.themeHue / 360.0f) * hueW;
-            Nvg.rrect(mxp - 3, y - 2, 6, 20, 3, 0xFFFFFFFF);
+            int mxp = hueX + (int) Math.round(HunterConfig.themeHue / 360.0 * hueW);
+            Gfx.rrect(ctx, mxp - 3, y - 2, 6, 20, 3, 0xFFFFFFFF);
         }
         if (lEdge && inRect(mx, my, hueX, y - 2, hueW, 20)) {
             hueDrag = true;
             setHue(mx);
         }
-        y += 28;
+        y += 26;
 
-        // Presets
-        float sx = x + 4;
+        int sx = x + 4;
         for (int i = 0; i < PRESET_HUE.length; i++) {
             int c = 0xFF000000 | HunterHud.hsv(PRESET_HUE[i] / 360f, PRESET_SAT[i] / 100f, 1.0f);
             boolean hover = inRect(mx, my, sx, y, 28, 28);
-            if (hover) Nvg.rrect(sx - 2, y - 2, 32, 32, 9, 0x55FFFFFF);
-            Nvg.rrect(sx, y, 28, 28, 7, c);
+            if (hover) Gfx.rrect(ctx, sx - 2, y - 2, 32, 32, 9, 0x55FFFFFF);
+            Gfx.rrect(ctx, sx, y, 28, 28, 7, c);
             if (hover && lEdge) {
                 HunterConfig.themeHue = PRESET_HUE[i];
                 HunterConfig.themeSat = PRESET_SAT[i];
@@ -659,22 +614,22 @@ public class HunterScreen extends Screen {
         }
         y += 38;
 
-        y = drawNvgSetting(rainbowSwitch, x, y, w, mx, my, lEdge, accent);
-        y = drawNvgSetting(satSlider, x, y, w, mx, my, lEdge, accent);
-        y = drawNvgSetting(alphaSlider, x, y, w, mx, my, lEdge, accent);
-        drawNvgSetting(scaleSlider, x, y, w, mx, my, lEdge, accent);
+        y = drawSettingRow(ctx, rainbowSwitch, x, y, w, mx, my, lEdge, accent);
+        y = drawSettingRow(ctx, satSlider, x, y, w, mx, my, lEdge, accent);
+        y = drawSettingRow(ctx, alphaSlider, x, y, w, mx, my, lEdge, accent);
+        drawSettingRow(ctx, scaleSlider, x, y, w, mx, my, lEdge, accent);
     }
 
-    private float drawSpecialBindRow(String label, int key, int specialId, float x, float y, float w,
-                                     float mx, float my, boolean lEdge, int accent) {
+    private int drawSpecialBindRow(DrawContext ctx, String label, int key, int specialId, int x, int y, int w,
+                                   int mx, int my, boolean lEdge, int accent) {
         boolean hover = inRect(mx, my, x, y, w, 34);
-        Nvg.rrect(x, y, w, 34, 7, hover ? 0x18FFFFFF : 0x0EFFFFFF);
-        Nvg.text(label, x + 12, y + 17, 12.5f, false, 0xFFDDE2F0);
+        Gfx.rrect(ctx, x, y, w, 34, 7, hover ? 0x18FFFFFF : 0x0EFFFFFF);
+        Gfx.text(ctx, tr, label, false, x + 12, Gfx.textY(y, 34), 0xFFDDE2F0);
         boolean listening = bindingSpecial == specialId;
         String kStr = listening ? "Tu\u015fa bas\u0131n..." : Modules.keyName(key);
-        float kw = Math.max(82, Nvg.textWidth(kStr, 12, true) + 20);
-        Nvg.rrect(x + w - kw - 8, y + 6, kw, 22, 5, listening ? Gfx.withAlpha(accent, 75) : 0x24FFFFFF);
-        Nvg.textCenter(kStr, x + w - kw / 2f - 8, y + 17, 11.5f, true, listening ? accent : 0xFFFFFFFF);
+        int kw = Math.max(82, Gfx.width(tr, kStr, true) + 20);
+        Gfx.rrect(ctx, x + w - kw - 8, y + 6, kw, 22, 5, listening ? Gfx.withAlpha(accent, 75) : 0x24FFFFFF);
+        Gfx.textCenter(ctx, tr, kStr, true, x + w - kw / 2 - 8, y + 17, listening ? accent : 0xFFFFFFFF);
         if (hover && lEdge) {
             bindingSpecial = listening ? 0 : specialId;
             bindingModule = null;
@@ -683,7 +638,7 @@ public class HunterScreen extends Screen {
         return y + 38;
     }
 
-    // ------------------------------------------------------------------ INPUT & KEYBINDING
+    // ------------------------------------------------------------------ INPUT
     private void pollKeyListening(long win) {
         if (bindingModule == null && bindingSpecial == 0) {
             for (int k = 32; k < 349; k++) {
@@ -723,8 +678,6 @@ public class HunterScreen extends Screen {
             keyWasDown[k] = down;
         }
     }
-
-    private final boolean[] searchKeyWas = new boolean[350];
 
     private void pollSearchKeys(long win) {
         if (!searchFocused || tab != 0 || settingsModule != null || bindingModule != null || bindingSpecial != 0) {
@@ -783,21 +736,21 @@ public class HunterScreen extends Screen {
         return false;
     }
 
-    private void applySlider(float vmx) {
-        double f = Math.max(0.0, Math.min(1.0, (vmx - sliderX) / sliderW));
+    private void applySlider(int vmx) {
+        double f = Math.max(0.0, Math.min(1.0, (vmx - sliderX) / (double) sliderW));
         int v = activeSlider.min + (int) Math.round(f * (activeSlider.max - activeSlider.min));
         if (v != activeSlider.get.getAsInt()) {
             activeSlider.set.accept(v);
         }
     }
 
-    private void setHue(float vmx) {
-        double f = Math.max(0.0, Math.min(1.0, (vmx - hueX) / hueW));
+    private void setHue(int vmx) {
+        double f = Math.max(0.0, Math.min(1.0, (vmx - hueX) / (double) hueW));
         HunterConfig.themeHue = (int) Math.round(f * 360.0);
         HunterConfig.rgb = false;
     }
 
-    private static boolean inRect(float mx, float my, float x, float y, float w, float h) {
+    private static boolean inRect(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }
